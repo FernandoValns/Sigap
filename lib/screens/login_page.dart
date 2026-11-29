@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
+import '../services/auth_service.dart';
 import 'main_layout.dart';
 
 class LoginPage extends StatefulWidget {
@@ -10,15 +12,67 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  final AuthService _authService = AuthService();
   final _identityController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
   @override
   void dispose() {
     _identityController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleLogin() async {
+    setState(() => _isLoading = true);
+
+    try {
+      await _authService.signIn(
+        identity: _identityController.text,
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const MainLayout()),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      String message = 'Terjadi kesalahan saat masuk.';
+      if (e.code == 'user-not-found' || e.code == 'invalid-credential') {
+        message = 'NIM/Email atau Password salah / akun tidak ditemukan.';
+      } else if (e.code == 'wrong-password') {
+        message = 'Password yang Anda masukkan salah.';
+      } else if (e.code == 'invalid-email') {
+        message = 'Format NIM/Email tidak valid.';
+      } else {
+        message = e.message ?? message;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -87,7 +141,7 @@ class _LoginPageState extends State<LoginPage> {
                         TextField(
                           controller: _passwordController,
                           obscureText: _obscurePassword,
-                          onSubmitted: (_) => _openDashboard(),
+                          onSubmitted: (_) => _handleLogin(),
                           decoration: InputDecoration(
                             labelText: 'Password',
                             prefixIcon: const Icon(Icons.lock_outline),
@@ -110,18 +164,27 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         const SizedBox(height: 24),
                         FilledButton(
-                          onPressed: _openDashboard,
+                          onPressed: _isLoading ? null : _handleLogin,
                           style: FilledButton.styleFrom(
                             minimumSize: const Size.fromHeight(54),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
                           ),
-                          child: const Text('Masuk ke SIGAP'),
+                          child: _isLoading
+                              ? const SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Masuk ke SIGAP'),
                         ),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
-                          onPressed: _openDashboard,
+                          onPressed: _isLoading ? null : _handleLogin,
                           icon: const Icon(Icons.account_balance_outlined),
                           label: const Text('Masuk dengan SSO Kampus'),
                           style: OutlinedButton.styleFrom(
@@ -153,13 +216,6 @@ class _LoginPageState extends State<LoginPage> {
           },
         ),
       ),
-    );
-  }
-
-  void _openDashboard() {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const MainLayout()),
     );
   }
 }

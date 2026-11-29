@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -81,19 +82,33 @@ class DetailReportScreen extends StatelessWidget {
             report.imagePath != null
                 ? ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: kIsWeb
-                        ? Image.network(
-                            report.imagePath!,
+                    child: report.imagePath!.startsWith('data:image')
+                        ? Image.memory(
+                            base64Decode(report.imagePath!.split(',').last),
                             height: 200,
                             width: double.infinity,
                             fit: BoxFit.cover,
                           )
-                        : Image.file(
-                            File(report.imagePath!),
-                            height: 200,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                          ),
+                        : report.imagePath!.startsWith('http')
+                            ? Image.network(
+                                report.imagePath!,
+                                height: 200,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                              )
+                            : kIsWeb
+                                ? Image.network(
+                                    report.imagePath!,
+                                    height: 200,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                  )
+                                : Image.file(
+                                    File(report.imagePath!),
+                                    height: 200,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                  ),
                   )
                 : Container(
                     height: 180,

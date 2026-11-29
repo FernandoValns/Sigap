@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/category_model.dart';
 import '../models/location_model.dart';
 
@@ -30,6 +31,7 @@ class _CategoryLocationFormScreenState
 
   String _selectedTypeOrZone = 'Barang Bergerak';
   bool _isActive = true;
+  bool _isLoading = false;
 
   final List<String> _categoryTypes = [
     'Barang Bergerak',
@@ -64,7 +66,13 @@ class _CategoryLocationFormScreenState
       _noteController = TextEditingController(
         text: widget.category?.referenceNote ?? 'Kategori standar fasilitas SIGAP',
       );
-      _selectedTypeOrZone = widget.category?.type ?? 'Barang Bergerak';
+      
+
+      final typeFromDb = widget.category?.type;
+      _selectedTypeOrZone = _categoryTypes.contains(typeFromDb)
+          ? typeFromDb!
+          : _categoryTypes.first;
+
       _isActive = widget.category?.isActive ?? true;
     } else {
       _nameController = TextEditingController(
@@ -79,7 +87,13 @@ class _CategoryLocationFormScreenState
       _noteController = TextEditingController(
         text: widget.location?.referenceNote ?? 'Gedung utama kampus',
       );
-      _selectedTypeOrZone = widget.location?.zoneOrFloor ?? 'Lantai 1';
+
+      // Fallback bersih jika nilai dari database tidak ada di list
+      final zoneFromDb = widget.location?.zoneOrFloor;
+      _selectedTypeOrZone = _locationZones.contains(zoneFromDb)
+          ? zoneFromDb!
+          : _locationZones.first;
+
       _isActive = widget.location?.isActive ?? true;
     }
   }
@@ -93,30 +107,66 @@ class _CategoryLocationFormScreenState
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (_formKey.currentState!.validate()) {
-      if (widget.isCategory) {
-        final resultCategory = CategoryModel(
-          id: widget.category?.id ?? 'CAT-${DateTime.now().millisecondsSinceEpoch}',
-          name: _nameController.text,
-          code: _codeController.text,
-          type: _selectedTypeOrZone,
-          description: _descOrPicController.text,
-          referenceNote: _noteController.text,
-          isActive: _isActive,
+      setState(() => _isLoading = true);
+
+      try {
+        if (widget.isCategory) {
+          final id = widget.category?.id ??
+              FirebaseFirestore.instance.collection('categories').doc().id;
+          final category = CategoryModel(
+            id: id,
+            name: _nameController.text,
+            code: _codeController.text,
+            type: _selectedTypeOrZone,
+            description: _descOrPicController.text,
+            referenceNote: _noteController.text,
+            isActive: _isActive,
+          );
+          await FirebaseFirestore.instance
+              .collection('categories')
+              .doc(id)
+              .set(category.toMap());
+        } else {
+          final id = widget.location?.id ??
+              FirebaseFirestore.instance.collection('locations').doc().id;
+          final location = LocationModel(
+            id: id,
+            name: _nameController.text,
+            code: _codeController.text,
+            zoneOrFloor: _selectedTypeOrZone,
+            pic: _descOrPicController.text,
+            referenceNote: _noteController.text,
+            isActive: _isActive,
+          );
+          await FirebaseFirestore.instance
+              .collection('locations')
+              .doc(id)
+              .set(location.toMap());
+        }
+
+        if (!mounted) return;
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.isCategory
+                  ? 'Kategori berhasil disimpan ke Firestore'
+                  : 'Lokasi gedung berhasil disimpan ke Firestore',
+            ),
+          ),
         );
-        Navigator.pop(context, resultCategory);
-      } else {
-        final resultLocation = LocationModel(
-          id: widget.location?.id ?? 'LOC-${DateTime.now().millisecondsSinceEpoch}',
-          name: _nameController.text,
-          code: _codeController.text,
-          zoneOrFloor: _selectedTypeOrZone,
-          pic: _descOrPicController.text,
-          referenceNote: _noteController.text,
-          isActive: _isActive,
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyimpan: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
-        Navigator.pop(context, resultLocation);
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
       }
     }
   }
@@ -142,8 +192,8 @@ class _CategoryLocationFormScreenState
             children: [
               Text(
                 widget.isCategory
-                    ? 'Formulir Master Data Kategori'
-                    : 'Formulir Master Data Gedung',
+                    ? 'Formulir Master Data Kategori (Firestore)'
+                    : 'Formulir Master Data Gedung (Firestore)',
                 style: const TextStyle(
                   color: Color(0xFF0F766E),
                   fontWeight: FontWeight.w800,
@@ -152,7 +202,7 @@ class _CategoryLocationFormScreenState
               ),
               const SizedBox(height: 4),
               const Text(
-                'Lengkapi minimal 5 field di bawah ini untuk mengelola data referensi.',
+                'Lengkapi field di bawah ini untuk mengelola data referensi database.',
                 style: TextStyle(
                   color: Color(0xFF627D98),
                   fontSize: 12,
@@ -190,9 +240,8 @@ class _CategoryLocationFormScreenState
               ),
               const SizedBox(height: 16),
 
-
               DropdownButtonFormField<String>(
-                initialValue: _selectedTypeOrZone,
+                value: _selectedTypeOrZone,
                 decoration: InputDecoration(
                   labelText: widget.isCategory ? 'Jenis Fasilitas *' : 'Zona / Lantai Gedung *',
                   prefixIcon: Icon(
@@ -223,11 +272,10 @@ class _CategoryLocationFormScreenState
               ),
               const SizedBox(height: 16),
 
-
               TextFormField(
                 controller: _noteController,
                 decoration: const InputDecoration(
-                  labelText: 'Catatan Referensi / Keterangan  *',
+                  labelText: 'Catatan Referensi / Keterangan *',
                   hintText: 'Catatan standar referensi...',
                   prefixIcon: Icon(Icons.note_alt_outlined),
                 ),
@@ -277,9 +325,15 @@ class _CategoryLocationFormScreenState
 
               // Button Simpan
               FilledButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.save_rounded),
-                label: const Text('SIMPAN MASTER DATA'),
+                onPressed: _isLoading ? null : _save,
+                icon: _isLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save_rounded),
+                label: Text(_isLoading ? 'MENYIMPAN...' : 'SIMPAN KE FIRESTORE'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
                   backgroundColor: const Color(0xFF0F766E),
