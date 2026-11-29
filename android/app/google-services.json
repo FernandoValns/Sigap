@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1073573919509",
+    "project_id": "sigap-bd91e",
+    "storage_bucket": "sigap-bd91e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1073573919509:android:80db01183635369043871c",
+        "android_client_info": {
+          "package_name": "com.example.sigap"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDWlNj9q8yQuZYt4qZ7_IcP-KgP0b-QLO8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

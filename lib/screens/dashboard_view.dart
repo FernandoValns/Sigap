@@ -1,88 +1,144 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'form_report_screen.dart';
 import 'category_location_list_screen.dart';
+import 'detail_report_screen.dart';
+import '../models/report.dart';
+import '../widgets/app_scaffold_widget.dart';
+import '../widgets/status_card_widgets.dart';
+import '../widgets/report_card_widget.dart';
 
 class DashboardView extends StatelessWidget {
   const DashboardView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('SIGAP', style: TextStyle(fontWeight: FontWeight.w800)),
-            Text(
-              'Ruang kendali fasilitas kampus',
-              style: TextStyle(fontSize: 11),
-            ),
-          ],
+    return AppScaffold(
+      title: 'SIGAP - Ruang Kendali Kampus',
+      actions: [
+        IconButton(
+          tooltip: 'Notifikasi',
+          icon: const Icon(Icons.notifications_none_rounded),
+          onPressed: () {},
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Notifikasi',
-            icon: const Icon(Icons.notifications_none_rounded),
-            onPressed: () {},
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildWelcomeCard(context),
-            const SizedBox(height: 24),
-            const Text(
-              'Ringkasan laporan',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                _buildStatusCard('Menunggu', '2', Colors.orange),
-                const SizedBox(width: 10),
-                _buildStatusCard('Diproses', '1', Colors.blue),
-                const SizedBox(width: 10),
-                _buildStatusCard('Selesai', '5', Colors.green),
-              ],
-            ),
-            const SizedBox(height: 24),
-            _buildCampusInsight(),
-            const SizedBox(height: 14),
-            _buildMasterDataCard(context),
-            const SizedBox(height: 28),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Laporan terbaru',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-                TextButton(onPressed: () {}, child: const Text('Lihat semua')),
-              ],
-            ),
-            const SizedBox(height: 8),
-            _buildReportCard(
-              title: 'AC Rusak & Bocor',
-              location: 'Gedung B - Ruang 204',
-              status: 'Menunggu Verifikasi',
-              statusColor: Colors.orange,
-              date: '17 Sep 2026',
-            ),
-            const SizedBox(height: 10),
-            _buildReportCard(
-              title: 'Proyektor Redup',
-              location: 'Lab Komputer 3',
-              status: 'Diproses',
-              statusColor: Colors.blue,
-              date: '15 Sep 2026',
-            ),
-          ],
-        ),
+        const SizedBox(width: 8),
+      ],
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance.collection('reports').snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(color: Color(0xFF0F766E)),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Text('Terjadi kesalahan: ${snapshot.error}'),
+            );
+          }
+
+          final docs = snapshot.data?.docs ?? [];
+          final reports = docs
+              .map((doc) => Report.fromMap(doc.data() as Map<String, dynamic>))
+              .toList();
+
+          // Hitung jumlah laporan berdasarkan status
+          int menungguCount = reports.where((r) => r.status == 'Menunggu Verifikasi' || r.status == 'Menunggu').length;
+          int diprosesCount = reports.where((r) => r.status == 'Diproses').length;
+          int selesaiCount = reports.where((r) => r.status == 'Selesai').length;
+
+          return ListView(
+            children: [
+              _buildWelcomeCard(context),
+              const SizedBox(height: 24),
+              const Text(
+                'Ringkasan laporan',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  StatusCard(
+                    title: 'Menunggu',
+                    count: '$menungguCount',
+                    color: Colors.orange,
+                  ),
+                  const SizedBox(width: 10),
+                  StatusCard(
+                    title: 'Diproses',
+                    count: '$diprosesCount',
+                    color: Colors.blue,
+                  ),
+                  const SizedBox(width: 10),
+                  StatusCard(
+                    title: 'Selesai',
+                    count: '$selesaiCount',
+                    color: Colors.green,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              _buildMasterDataCard(context),
+              const SizedBox(height: 28),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Laporan terbaru',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                  TextButton(
+                    onPressed: () {},
+                    child: const Text('Lihat semua'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (reports.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: Text(
+                      'Belum ada laporan kerusakan.\nBuat laporan baru Anda sekarang!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFF627D98)),
+                    ),
+                  ),
+                )
+              else
+                ...reports.take(5).map((report) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: ReportCard(
+                        title: report.title,
+                        location: report.location,
+                        status: report.status,
+                        statusColor: report.statusColor,
+                        date: report.date,
+                        onTap: () async {
+                          final result = await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => DetailReportScreen(report: report),
+                            ),
+                          );
+
+                          if (result != null && result is Map) {
+                            if (result['action'] == 'delete') {
+                              await FirebaseFirestore.instance
+                                  .collection('reports')
+                                  .doc(result['id'])
+                                  .delete();
+                            }
+                          }
+                        },
+                      ),
+                    )),
+            ],
+          );
+        },
       ),
     );
   }
@@ -105,7 +161,7 @@ class DashboardView extends StatelessWidget {
             children: [
               const Expanded(
                 child: Text(
-                  'Halo, Riyan!',
+                  'Halo, Mahasiswa ',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 22,
@@ -146,47 +202,6 @@ class DashboardView extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCampusInsight() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE1E8E8)),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.insights_rounded, color: Color(0xFF0F766E), size: 30),
-          SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Statistik kampus',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  '87% laporan bulan ini sudah ditindaklanjuti.',
-                  style: TextStyle(color: Color(0xFF627D98)),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            '87%',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF0F766E),
             ),
           ),
         ],
@@ -242,7 +257,7 @@ class DashboardView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Kategori & Lokasi Gedung ',
+                    'Kategori & Lokasi Gedung',
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 15,
@@ -256,109 +271,6 @@ class DashboardView extends StatelessWidget {
               Icons.chevron_right_rounded,
               color: Color(0xFF0F766E),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusCard(String title, String count, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withValues(alpha: 0.4)),
-        ),
-        child: Column(
-          children: [
-            Text(
-              count,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 12,
-                color: color,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildReportCard({
-    required String title,
-    required String location,
-    required String status,
-    required Color statusColor,
-    required String date,
-  }) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(Icons.image, color: Colors.grey[600]),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    location,
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      status,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: statusColor,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Text(date, style: TextStyle(fontSize: 11, color: Colors.grey[500])),
           ],
         ),
       ),

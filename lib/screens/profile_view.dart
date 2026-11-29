@@ -4,6 +4,9 @@ import 'login_page.dart';
 import 'edit_profile_view.dart';
 import 'history_view.dart';
 import 'category_location_list_screen.dart';
+import '../services/auth_service.dart';
+import '../widgets/app_scaffold_widget.dart';
+import '../widgets/profile_menu_tile_widget.dart';
 
 class ProfileView extends StatefulWidget {
   const ProfileView({super.key});
@@ -13,21 +16,16 @@ class ProfileView extends StatefulWidget {
 }
 
 class _ProfileViewState extends State<ProfileView> {
+  final AuthService _authService = AuthService();
   String name = 'Riyan Ansari Harahap';
   String study = 'S-1 Ilmu Komputer';
   String nim = '241401003';
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Profil & Pengaturan',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
+    return AppScaffold(
+      title: 'Profil & Pengaturan',
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
           Container(
             padding: const EdgeInsets.all(20),
@@ -88,7 +86,7 @@ class _ProfileViewState extends State<ProfileView> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 10),
-          _buildMenuTile(
+          ProfileMenuTile(
             icon: Icons.person_outline_rounded,
             title: 'Ubah data diri',
             subtitle: 'Perbarui nama, program studi, dan foto profil',
@@ -114,7 +112,7 @@ class _ProfileViewState extends State<ProfileView> {
               }
             },
           ),
-          _buildMenuTile(
+          ProfileMenuTile(
             icon: Icons.history_rounded,
             title: 'Riwayat laporan pribadi',
             subtitle: 'Lihat perkembangan laporan yang pernah dibuat',
@@ -131,10 +129,10 @@ class _ProfileViewState extends State<ProfileView> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 10),
-          _buildMenuTile(
+          ProfileMenuTile(
             icon: Icons.folder_shared_rounded,
             title: 'Kategori & Lokasi Gedung',
-            subtitle: 'Kelola jenis fasilitas dan barang inventaris kampus yang dapat diinformasikan',
+            subtitle: 'Kelola jenis fasilitas dan barang inventaris kampus',
             onTap: () {
               Navigator.push(
                 context,
@@ -150,12 +148,15 @@ class _ProfileViewState extends State<ProfileView> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 10),
-          _buildMenuTile(
+          ProfileMenuTile(
             icon: Icons.logout_rounded,
             title: 'Keluar dari akun',
             subtitle: 'Kembali ke halaman masuk SIGAP',
-            color: const Color(0xFFB42318),
-            onTap: () {
+            onTap: () async {
+              // Sign out dari Firebase Auth
+              await _authService.signOut();
+
+              if (!context.mounted) return;
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(builder: (context) => const LoginPage()),
@@ -163,35 +164,6 @@ class _ProfileViewState extends State<ProfileView> {
             },
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildMenuTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    Color? color,
-  }) {
-    final foreground = color ?? const Color(0xFF102A43);
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: CircleAvatar(
-          backgroundColor: foreground.withValues(alpha: 0.1),
-          child: Icon(icon, color: foreground),
-        ),
-        title: Text(
-          title,
-          style: TextStyle(fontWeight: FontWeight.w700, color: foreground),
-        ),
-        subtitle: Text(subtitle),
-        trailing: Icon(
-          Icons.chevron_right_rounded,
-          color: color ?? const Color(0xFF829AB1),
-        ),
-        onTap: onTap,
       ),
     );
   }
