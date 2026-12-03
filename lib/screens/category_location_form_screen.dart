@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/category_model.dart';
 import '../models/location_model.dart';
+import '../utils/app_snackbar.dart';
 
 class CategoryLocationFormScreen extends StatefulWidget {
   final CategoryModel? category;
@@ -67,7 +68,6 @@ class _CategoryLocationFormScreenState
         text: widget.category?.referenceNote ?? 'Kategori standar fasilitas SIGAP',
       );
       
-
       final typeFromDb = widget.category?.type;
       _selectedTypeOrZone = _categoryTypes.contains(typeFromDb)
           ? typeFromDb!
@@ -88,7 +88,6 @@ class _CategoryLocationFormScreenState
         text: widget.location?.referenceNote ?? 'Gedung utama kampus',
       );
 
-      // Fallback bersih jika nilai dari database tidak ada di list
       final zoneFromDb = widget.location?.zoneOrFloor;
       _selectedTypeOrZone = _locationZones.contains(zoneFromDb)
           ? zoneFromDb!
@@ -148,23 +147,15 @@ class _CategoryLocationFormScreenState
 
         if (!mounted) return;
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.isCategory
-                  ? 'Kategori berhasil disimpan ke Firestore'
-                  : 'Lokasi gedung berhasil disimpan ke Firestore',
-            ),
-          ),
+        AppSnackBar.show(
+          context,
+          widget.isCategory
+              ? 'Kategori berhasil disimpan ke Firestore'
+              : 'Lokasi gedung berhasil disimpan ke Firestore',
         );
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal menyimpan: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppSnackBar.show(context, 'Gagal menyimpan: $e', isError: true);
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }

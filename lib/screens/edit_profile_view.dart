@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class EditProfileView extends StatefulWidget {
   final String initialName;
   final String initialStudy;
+  final String initialNim;
 
   const EditProfileView({
     super.key,
     required this.initialName,
     required this.initialStudy,
+    required this.initialNim,
   });
 
   @override
@@ -17,6 +21,7 @@ class EditProfileView extends StatefulWidget {
 class _EditProfileViewState extends State<EditProfileView> {
   late final TextEditingController _nameController;
   late final TextEditingController _studyController;
+  bool _isLoading = false;
 
   @override
   void initState() {
@@ -30,6 +35,37 @@ class _EditProfileViewState extends State<EditProfileView> {
     _nameController.dispose();
     _studyController.dispose();
     super.dispose();
+  }
+
+  Future<void> _saveProfile() async {
+    setState(() => _isLoading = true);
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null && widget.initialNim.isNotEmpty) {
+        // Simpan perubahan ke koleksi 'users' di Firestore berdasarkan NIM
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(widget.initialNim)
+            .set({
+          'name': _nameController.text.trim(),
+          'studyProgram': _studyController.text.trim(),
+        }, SetOptions(merge: true));
+      }
+
+      if (!mounted) return;
+      Navigator.pop(context, {
+        'name': _nameController.text.trim(),
+        'study': _studyController.text.trim(),
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menyimpan profil: $e'), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -88,7 +124,7 @@ class _EditProfileViewState extends State<EditProfileView> {
             ),
             const SizedBox(height: 16),
             TextField(
-              controller: TextEditingController(text: '241401003'),
+              controller: TextEditingController(text: widget.initialNim),
               readOnly: true,
               decoration: InputDecoration(
                 labelText: 'NIM',
@@ -116,26 +152,23 @@ class _EditProfileViewState extends State<EditProfileView> {
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context, {
-                    'name': _nameController.text,
-                    'study': _studyController.text,
-                  });
-                },
+                onPressed: _isLoading ? null : _saveProfile,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.teal,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: const Text(
-                  'SIMPAN PERUBAHAN',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
+                child: _isLoading
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : const Text(
+                        'SIMPAN PERUBAHAN',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
               ),
             ),
           ],

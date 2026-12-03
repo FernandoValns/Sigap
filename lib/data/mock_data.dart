@@ -4,7 +4,7 @@ import '../models/location_model.dart';
 import '../models/report.dart';
 
 class MockData {
-  // 5 Record Referensi Kategori Barang (Sesuai Video Anggota 3)
+
   static List<CategoryModel> categories = [
     CategoryModel(
       id: 'CAT-01',
@@ -53,7 +53,7 @@ class MockData {
     ),
   ];
 
-  // 5 Record Referensi Lokasi Gedung Kampus (Sesuai Video Anggota 3)
+
   static List<LocationModel> locations = [
     LocationModel(
       id: 'LOC-01',
@@ -102,7 +102,7 @@ class MockData {
     ),
   ];
 
-  // 20 Record Utama Laporan Kerusakan dengan Relasi kategori_id dan lokasi_id
+
   static List<Report> reports = [
     Report(
       id: 'REP-001',

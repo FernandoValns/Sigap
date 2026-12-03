@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/category_model.dart';
 import '../models/location_model.dart';
+import '../utils/app_snackbar.dart';
 import 'category_location_form_screen.dart';
 
 class CategoryLocationListScreen extends StatefulWidget {
@@ -192,14 +193,10 @@ class _CategoryLocationListScreenState
               try {
                 await FirebaseFirestore.instance.collection('categories').doc(id).delete();
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Kategori berhasil dihapus dari Firestore')),
-                );
+                AppSnackBar.show(context, 'Kategori berhasil dihapus dari Firestore');
               } catch (e) {
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Gagal menghapus: $e'), backgroundColor: Colors.red),
-                );
+                AppSnackBar.show(context, 'Gagal menghapus: $e', isError: true);
               }
             },
             child: const Text('Hapus', style: TextStyle(color: Colors.red)),
@@ -223,14 +220,10 @@ class _CategoryLocationListScreenState
               try {
                 await FirebaseFirestore.instance.collection('locations').doc(id).delete();
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Lokasi gedung berhasil dihapus dari Firestore')),
-                );
+                AppSnackBar.show(context, 'Lokasi gedung berhasil dihapus dari Firestore');
               } catch (e) {
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Gagal menghapus: $e'), backgroundColor: Colors.red),
-                );
+                AppSnackBar.show(context, 'Gagal menghapus: $e', isError: true);
               }
             },
             child: const Text('Hapus', style: TextStyle(color: Colors.red)),

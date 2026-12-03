@@ -4,15 +4,15 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:geocoding/geocoding.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/report.dart';
 import '../models/category_model.dart';
 import '../models/location_model.dart';
-
-final Geocoding geocoding = Geocoding();
+import '../utils/location_helper.dart';
+import '../utils/image_helper.dart';
+import '../utils/app_snackbar.dart';
 
 class FormReportScreen extends StatefulWidget {
   final Report? report;
@@ -48,7 +48,6 @@ class _FormReportScreenState extends State<FormReportScreen> {
   // State Foto
   File? _selectedImage;
   String? _existingImageUrl;
-  final ImagePicker _picker = ImagePicker();
 
   final List<String> _urgencies = ['Rendah', 'Sedang', 'Tinggi'];
 
@@ -81,6 +80,15 @@ class _FormReportScreenState extends State<FormReportScreen> {
     _fetchMasterData();
   }
 
+  String _getFormattedDate() {
+    final now = DateTime.now();
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'
+    ];
+    return '${now.day} ${months[now.month - 1]} ${now.year}';
+  }
+
   Future<void> _fetchMasterData() async {
     try {
       final catSnap = await FirebaseFirestore.instance.collection('categories').get();
@@ -107,9 +115,7 @@ class _FormReportScreenState extends State<FormReportScreen> {
     } catch (e) {
       setState(() => _isLoadingMasterData = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memuat data master: $e'), backgroundColor: Colors.red),
-        );
+        AppSnackBar.show(context, 'Gagal memuat data master: $e', isError: true);
       }
     }
   }
@@ -126,54 +132,17 @@ class _FormReportScreenState extends State<FormReportScreen> {
     setState(() => _isLoadingLocation = true);
 
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        throw 'Layanan GPS tidak aktif. Silakan aktifkan GPS.';
-      }
-
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
-          throw 'Izin lokasi ditolak.';
-        }
-      }
-      if (permission == LocationPermission.deniedForever) {
-        throw 'Izin lokasi ditolak permanen. Ubah di pengaturan HP.';
-      }
-
-      Position position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
-
-      _latitude = position.latitude;
-      _longitude = position.longitude;
-
-      List<Placemark> placemarks = await geocoding.placemarkFromCoordinates(
-        position.latitude,
-        position.longitude,
-      );
-
-      String detectedAddress =
-          'Titik GPS (${position.latitude.toStringAsFixed(4)}, ${position.longitude.toStringAsFixed(4)})';
-      if (placemarks.isNotEmpty) {
-        Placemark place = placemarks.first;
-        detectedAddress =
-            '${place.street ?? ''}, ${place.subLocality ?? ''}, ${place.locality ?? ''}'
-                .replaceAll(RegExp(r'^, |, $'), '');
-      }
-
+      final locationData = await LocationHelper.getCurrentAddressWithCoordinates();
+      
       setState(() {
+        _latitude = locationData['latitude'];
+        _longitude = locationData['longitude'];
         _selectedLocationId = 'custom_gps';
-        _gpsAddressController.text = detectedAddress;
+        _gpsAddressController.text = locationData['address'];
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
-        );
+        AppSnackBar.show(context, e.toString(), isError: true);
       }
     } finally {
       if (mounted) setState(() => _isLoadingLocation = false);
@@ -181,14 +150,10 @@ class _FormReportScreenState extends State<FormReportScreen> {
   }
 
   Future<void> _pickImage(ImageSource source) async {
-    final XFile? pickedFile = await _picker.pickImage(
-      source: source,
-      imageQuality: 70,
-    );
-
-    if (pickedFile != null) {
+    final file = await ImageHelper.pickImage(source);
+    if (file != null) {
       setState(() {
-        _selectedImage = File(pickedFile.path);
+        _selectedImage = file;
       });
     }
   }
@@ -197,12 +162,7 @@ class _FormReportScreenState extends State<FormReportScreen> {
     final isValid = _formKey.currentState!.validate();
 
     if (_selectedImage == null && _existingImageUrl == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Foto bukti kerusakan wajib diunggah!'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppSnackBar.show(context, 'Foto bukti kerusakan wajib diunggah!', isError: true);
       return;
     }
 
@@ -218,10 +178,9 @@ class _FormReportScreenState extends State<FormReportScreen> {
       try {
         String? imageUrl = _existingImageUrl;
 
-        // Konversi foto ke Base64 (100% Gratis tanpa Firebase Storage)
+        // Konversi foto ke Base64 (100% Gratis)
         if (_selectedImage != null) {
-          final bytes = await _selectedImage!.readAsBytes();
-          imageUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+          imageUrl = await ImageHelper.convertFileToBase64(_selectedImage!);
         }
 
         // Ambil objek kategori
@@ -255,6 +214,8 @@ class _FormReportScreenState extends State<FormReportScreen> {
         final reportId = widget.report?.id ??
             FirebaseFirestore.instance.collection('reports').doc().id;
 
+        final currentUser = FirebaseAuth.instance.currentUser;
+
         final newReport = Report(
           id: reportId,
           title: _titleController.text,
@@ -264,12 +225,13 @@ class _FormReportScreenState extends State<FormReportScreen> {
           location: finalLocationName,
           urgency: _selectedUrgency,
           description: _descriptionController.text,
-          date: widget.report?.date ?? '25 Sep 2026',
+          date: widget.report?.date ?? _getFormattedDate(),
           status: widget.report?.status ?? 'Menunggu Verifikasi',
           statusColor: Report.getStatusColor(widget.report?.status ?? 'Menunggu Verifikasi'),
           imagePath: imageUrl,
           latitude: _latitude,
           longitude: _longitude,
+          userId: widget.report?.userId ?? currentUser?.uid,
         );
 
         // Simpan ke Firestore
@@ -281,15 +243,11 @@ class _FormReportScreenState extends State<FormReportScreen> {
         if (!mounted) return;
         Navigator.pop(context); // Tutup loading dialog
         Navigator.pop(context, newReport); // Kembali ke layar sebelumnya
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Laporan berhasil disimpan ke Firestore!')),
-        );
+        AppSnackBar.show(context, 'Laporan berhasil disimpan ke Firestore!');
       } catch (e) {
         if (!mounted) return;
         Navigator.pop(context); // Tutup loading dialog
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mengirim laporan: $e'), backgroundColor: Colors.red),
-        );
+        AppSnackBar.show(context, 'Gagal mengirim laporan: $e', isError: true);
       }
     }
   }

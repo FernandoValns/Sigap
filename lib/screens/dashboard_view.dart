@@ -1,3 +1,4 @@
+// ignore_for_file: unused_import
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -5,10 +6,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'form_report_screen.dart';
 import 'category_location_list_screen.dart';
 import 'detail_report_screen.dart';
+import 'history_view.dart';
 import '../models/report.dart';
 import '../widgets/app_scaffold_widget.dart';
 import '../widgets/status_card_widgets.dart';
 import '../widgets/report_card_widget.dart';
+import '../widgets/gradient_container.dart';
 
 class DashboardView extends StatelessWidget {
   const DashboardView({super.key});
@@ -16,7 +19,7 @@ class DashboardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      title: 'SIGAP - Ruang Kendali Kampus',
+      title: 'SIGAP - Sistem Pelaporan Kampus',
       actions: [
         IconButton(
           tooltip: 'Notifikasi',
@@ -55,7 +58,7 @@ class DashboardView extends StatelessWidget {
               _buildWelcomeCard(context),
               const SizedBox(height: 24),
               const Text(
-                'Ringkasan laporan',
+                'Status laporan',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 12),
@@ -91,7 +94,14 @@ class DashboardView extends StatelessWidget {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                   ),
                   TextButton(
-                    onPressed: () {},
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const HistoryView(),
+                        ),
+                      );
+                    },
                     child: const Text('Lihat semua'),
                   ),
                 ],
@@ -144,68 +154,76 @@ class DashboardView extends StatelessWidget {
   }
 
   Widget _buildWelcomeCard(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F766E), Color(0xFF155E75)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    // Ambil NIM dari email user yang sedang login, lalu ambil data dari koleksi 'users' di Firestore
+    final user = FirebaseAuth.instance.currentUser;
+    final nim = user?.email?.split('@').first ?? '';
+
+    return FutureBuilder<DocumentSnapshot>(
+      future: nim.isNotEmpty
+          ? FirebaseFirestore.instance.collection('users').doc(nim).get()
+          : null,
+      builder: (context, snapshot) {
+        String displayName = 'Pengguna';
+        if (snapshot.hasData && snapshot.data != null && snapshot.data!.exists) {
+          final data = snapshot.data!.data() as Map<String, dynamic>?;
+          displayName = data?['name'] ?? 'Pengguna';
+        }
+
+        return GradientContainer(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(
-                child: Text(
-                  'Halo, Mahasiswa ',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Halo, $displayName!',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  CircleAvatar(
+                    backgroundColor: Colors.white.withValues(alpha: 0.2),
+                    child: const Icon(Icons.person_outline, color: Colors.white),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Bantu kampus tetap nyaman. Laporkan fasilitas yang perlu diperbaiki.',
+                style: TextStyle(color: Colors.white70, height: 1.4),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const FormReportScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: const Text('Buat laporan baru'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF0F766E),
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                 ),
-              ),
-              CircleAvatar(
-                backgroundColor: Colors.white.withValues(alpha: 0.2),
-                child: const Icon(Icons.person_outline, color: Colors.white),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Bantu kampus tetap nyaman. Laporkan fasilitas yang perlu diperbaiki.',
-            style: TextStyle(color: Colors.white70, height: 1.4),
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const FormReportScreen(),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.add_a_photo_outlined),
-              label: const Text('Buat laporan baru'),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: const Color(0xFF0F766E),
-                minimumSize: const Size.fromHeight(48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 

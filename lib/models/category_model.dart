@@ -2,10 +2,10 @@ class CategoryModel {
   final String id;
   String name;
   String code;
-  String type; // Jenis Fasilitas
+  String type;
   String description;
-  String referenceNote; // Catatan Referensi / Keterangan (Field 5)
-  bool isActive; // Status Aktif Master Data
+  String referenceNote;
+  bool isActive;
 
   CategoryModel({
     required this.id,
@@ -17,7 +17,6 @@ class CategoryModel {
     this.isActive = true,
   });
 
-  // Konversi Objek ke Map untuk Firestore
   Map<String, dynamic> toMap() => {
         'id': id,
         'name': name,
@@ -28,7 +27,6 @@ class CategoryModel {
         'isActive': isActive,
       };
 
-  // Konversi Map dari Firestore ke Objek CategoryModel (Mendukung berbagai variasi huruf besar/kecil)
   factory CategoryModel.fromMap(Map<String, dynamic> map) => CategoryModel(
         id: map['id'] ?? map['ID'] ?? '',
         name: map['name'] ?? map['NAME'] ?? '',

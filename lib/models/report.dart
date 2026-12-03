@@ -10,11 +10,12 @@ class Report {
   String urgency;
   String description;
   String date;
-  String status; // 'Menunggu Verifikasi', 'Diproses', 'Selesai'
+  String status;
   Color statusColor;
-  String? imagePath; // URL foto dari Firebase Storage
+  String? imagePath;
   double? latitude;
   double? longitude;
+  String? userId;
 
   Report({
     required this.id,
@@ -31,9 +32,9 @@ class Report {
     this.imagePath,
     this.latitude,
     this.longitude,
+    this.userId,
   });
 
-  // Helper untuk menentukan warna status berdasarkan teks status
   static Color getStatusColor(String status) {
     switch (status) {
       case 'Selesai':
@@ -46,7 +47,6 @@ class Report {
     }
   }
 
-  // Konversi Objek Report ke Map untuk Firestore
   Map<String, dynamic> toMap() => {
         'id': id,
         'title': title,
@@ -62,13 +62,13 @@ class Report {
         'imagePath': imagePath,
         'latitude': latitude,
         'longitude': longitude,
+        'userId': userId,
       };
 
-  // Konversi Map dari Firestore ke Objek Report
   factory Report.fromMap(Map<String, dynamic> map) {
     final statusStr = map['status'] ?? 'Menunggu Verifikasi';
     return Report(
-      id: map['id'] ?? '',
+      id: map['id'] ?? map['ID'] ?? '',
       title: map['title'] ?? '',
       location: map['location'] ?? '',
       locationId: map['locationId'] ?? '',
@@ -84,6 +84,7 @@ class Report {
       imagePath: map['imagePath'],
       latitude: map['latitude'] != null ? (map['latitude'] as num).toDouble() : null,
       longitude: map['longitude'] != null ? (map['longitude'] as num).toDouble() : null,
+      userId: map['userId'],
     );
   }
 }

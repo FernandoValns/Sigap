@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../services/auth_service.dart';
-import 'main_layout.dart';
+import '../utils/snackbar_helper.dart';
+import '../widgets/main_layout_widget.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -38,7 +39,7 @@ class _LoginPageState extends State<LoginPage> {
 
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const MainLayout()),
+        MaterialPageRoute(builder: (context) => const MainLayoutWidget()),
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -54,20 +55,10 @@ class _LoginPageState extends State<LoginPage> {
         message = e.message ?? message;
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: Colors.red,
-        ),
-      );
+      SnackbarHelper.show(context, message, isError: true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Colors.red,
-        ),
-      );
+      SnackbarHelper.show(context, e.toString(), isError: true);
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -184,15 +175,15 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
-                          onPressed: _isLoading ? null : _handleLogin,
+                          onPressed: () {
+                            SnackbarHelper.show(context, 'Fitur SSO Kampus segera hadir.');
+                          },
                           icon: const Icon(Icons.account_balance_outlined),
                           label: const Text('Masuk dengan SSO Kampus'),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size.fromHeight(52),
                             side: BorderSide(
-                              color: theme.colorScheme.primary.withValues(
-                                alpha: 0.35,
-                              ),
+                              color: theme.colorScheme.primary.withOpacity(0.35),
                             ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
