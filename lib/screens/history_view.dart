@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/report.dart';
 import 'detail_report_screen.dart';
@@ -11,10 +12,22 @@ class HistoryView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    final isAdmin = currentUser?.email?.contains('admin') ?? false;
+
+    // Isolasi Data:
+    // - Jika Admin: Menampilkan semua laporan kampus secara global.
+    // - Jika Mahasiswa: Hanya menampilkan laporan yang dibuat oleh UID user tersebut.
+    final reportsQuery = isAdmin
+        ? FirebaseFirestore.instance.collection('reports')
+        : FirebaseFirestore.instance
+            .collection('reports')
+            .where('userId', isEqualTo: currentUser?.uid);
+
     return AppScaffold(
       title: 'Riwayat Laporan',
       body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance.collection('reports').snapshots(),
+        stream: reportsQuery.snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
@@ -32,7 +45,7 @@ class HistoryView extends StatelessWidget {
           if (docs.isEmpty) {
             return const Center(
               child: Text(
-                'Belum ada riwayat laporan di Firestore.\nSemua laporan yang pernah dikirim akan muncul di sini.',
+                'Belum ada riwayat laporan.\nSemua laporan yang Anda kirim akan muncul di sini.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Color(0xFF627D98)),
               ),
@@ -45,14 +58,16 @@ class HistoryView extends StatelessWidget {
 
           return ListView(
             children: [
-              const Text(
-                'Pantau progres laporanmu',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              Text(
+                isAdmin ? 'Semua Laporan Kampus (Mode Admin)' : 'Pantau progres laporanmu',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Semua laporan yang pernah dikirim tersimpan di Cloud Firestore.',
-                style: TextStyle(color: Color(0xFF627D98)),
+              Text(
+                isAdmin
+                    ? 'Menampilkan seluruh laporan kerusakan dari semua mahasiswa.'
+                    : 'Riwayat laporan pribadi Anda yang tersimpan di Cloud Firestore.',
+                style: const TextStyle(color: Color(0xFF627D98)),
               ),
               const SizedBox(height: 20),
               ...reports.map((report) => Padding(

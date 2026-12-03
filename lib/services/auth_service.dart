@@ -1,15 +1,13 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  // Mendapatkan user yang sedang aktif saat ini
   User? get currentUser => _auth.currentUser;
 
-  // status perubahan auth
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
-  /// login menggunakan NIM/NIP atau Email universitas
   Future<User?> signIn({
     required String identity,
     required String password,
@@ -21,7 +19,6 @@ class AuthService {
       throw 'NIM/NIP dan Password tidak boleh kosong!';
     }
 
-    // Konversi NIM/NIP otomatis menjadi email universitas jika tidak mengandung '@'
     String emailToUse = trimmedIdentity;
     if (!trimmedIdentity.contains('@')) {
       emailToUse = '$trimmedIdentity@student.testing.ac.id';
@@ -32,10 +29,30 @@ class AuthService {
       password: trimmedPassword,
     );
 
-    return credential.user;
+    final user = credential.user;
+    if (user != null) {
+      final nim = user.email?.split('@').first ?? 'user';
+      final userDocRef = FirebaseFirestore.instance.collection('users').doc(nim);
+      final docSnap = await userDocRef.get();
+
+      if (!docSnap.exists) {
+        final isAdmin = user.email?.contains('admin') ?? false;
+
+        await userDocRef.set({
+          'uid': user.uid,
+          'nim': nim,
+          'name': isAdmin ? 'Petugas Admin' : 'Mahasiswa SIGAP',
+          'studyProgram': isAdmin ? 'Manajemen Sarpras' : 'S-1 Ilmu Komputer',
+          'email': user.email,
+          'role': isAdmin ? 'admin' : 'student',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    }
+
+    return user;
   }
 
-  /// logout dari akun
   Future<void> signOut() async {
     await _auth.signOut();
   }
