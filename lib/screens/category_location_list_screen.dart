@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/category_model.dart';
 import '../models/location_model.dart';
-import '../utils/app_snackbar.dart';
+import '../utils/snackbar_helper.dart';
 import 'category_location_form_screen.dart';
 
 class CategoryLocationListScreen extends StatefulWidget {
@@ -184,7 +184,7 @@ class _CategoryLocationListScreenState
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Hapus Kategori'),
-        content: const Text('Apakah Anda yakin ingin menghapus kategori fasilitas ini dari Firestore?'),
+        content: const Text('Apakah Anda yakin ingin menghapus kategori fasilitas ini?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
           TextButton(
@@ -193,10 +193,10 @@ class _CategoryLocationListScreenState
               try {
                 await FirebaseFirestore.instance.collection('categories').doc(id).delete();
                 if (!mounted) return;
-                AppSnackBar.show(context, 'Kategori berhasil dihapus dari Firestore');
+                SnackbarHelper.show(context, 'Kategori berhasil dihapus');
               } catch (e) {
                 if (!mounted) return;
-                AppSnackBar.show(context, 'Gagal menghapus: $e', isError: true);
+                SnackbarHelper.show(context, 'Gagal menghapus: $e', isError: true);
               }
             },
             child: const Text('Hapus', style: TextStyle(color: Colors.red)),
@@ -211,7 +211,7 @@ class _CategoryLocationListScreenState
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Hapus Lokasi Gedung'),
-        content: const Text('Apakah Anda yakin ingin menghapus lokasi gedung ini dari Firestore?'),
+        content: const Text('Apakah Anda yakin ingin menghapus lokasi gedung ini?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
           TextButton(
@@ -220,10 +220,10 @@ class _CategoryLocationListScreenState
               try {
                 await FirebaseFirestore.instance.collection('locations').doc(id).delete();
                 if (!mounted) return;
-                AppSnackBar.show(context, 'Lokasi gedung berhasil dihapus dari Firestore');
+                SnackbarHelper.show(context, 'Lokasi gedung berhasil dihapus');
               } catch (e) {
                 if (!mounted) return;
-                AppSnackBar.show(context, 'Gagal menghapus: $e', isError: true);
+                SnackbarHelper.show(context, 'Gagal menghapus: $e', isError: true);
               }
             },
             child: const Text('Hapus', style: TextStyle(color: Colors.red)),
@@ -238,7 +238,7 @@ class _CategoryLocationListScreenState
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Master Data & Referensi (Firestore)',
+          'Manajemen Kategori & Gedung',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         bottom: TabBar(
@@ -255,7 +255,6 @@ class _CategoryLocationListScreenState
       body: TabBarView(
         controller: _tabController,
         children: [
-          // Tab 1: Kategori Fasilitas (StreamBuilder Firestore)
           StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance.collection('categories').snapshots(),
             builder: (context, snapshot) {
@@ -269,7 +268,7 @@ class _CategoryLocationListScreenState
               final docs = snapshot.data?.docs ?? [];
               if (docs.isEmpty) {
                 return const Center(
-                  child: Text('Belum ada data kategori di Firestore.\nTekan tombol tambah di bawah.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF627D98))),
+                  child: Text('Belum ada data kategori.\nTekan tombol tambah di bawah.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF627D98))),
                 );
               }
 
@@ -284,7 +283,7 @@ class _CategoryLocationListScreenState
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Kelola jenis fasilitas dan barang inventaris kampus secara real-time.',
+                    'Kelola jenis fasilitas dan barang inventaris kampus.',
                     style: TextStyle(color: Color(0xFF627D98)),
                   ),
                   const SizedBox(height: 16),
@@ -342,7 +341,6 @@ class _CategoryLocationListScreenState
               );
             },
           ),
-          // Tab 2: Lokasi Gedung (StreamBuilder Firestore)
           StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance.collection('locations').snapshots(),
             builder: (context, snapshot) {
@@ -356,7 +354,7 @@ class _CategoryLocationListScreenState
               final docs = snapshot.data?.docs ?? [];
               if (docs.isEmpty) {
                 return const Center(
-                  child: Text('Belum ada data lokasi di Firestore.\nTekan tombol tambah di bawah.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF627D98))),
+                  child: Text('Belum ada data lokasi gedung.\nTekan tombol tambah di bawah.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF627D98))),
                 );
               }
 
@@ -371,7 +369,7 @@ class _CategoryLocationListScreenState
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Kelola master data gedung dan area kampus secara real-time.',
+                    'Kelola data lokasi gedung dan area kampus.',
                     style: TextStyle(color: Color(0xFF627D98)),
                   ),
                   const SizedBox(height: 16),

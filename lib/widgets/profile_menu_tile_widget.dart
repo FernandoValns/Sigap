@@ -5,6 +5,7 @@ class ProfileMenuTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final Color? textColor;
 
   const ProfileMenuTile({
     super.key,
@@ -12,10 +13,17 @@ class ProfileMenuTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.textColor,
   });
 
   @override
   Widget build(BuildContext context) {
+    final effectiveColor = textColor ?? const Color(0xFF102A43);
+    final iconBgColor = textColor != null
+        ? textColor!.withValues(alpha: 0.08)
+        : const Color(0xFF0F766E).withValues(alpha: 0.08);
+    final iconColor = textColor ?? const Color(0xFF0F766E);
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -28,14 +36,14 @@ class ProfileMenuTile extends StatelessWidget {
         leading: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F766E).withValues(alpha: 0.08),
+            color: iconBgColor,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, color: const Color(0xFF0F766E)),
+          child: Icon(icon, color: iconColor),
         ),
         title: Text(
           title,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: effectiveColor),
         ),
         subtitle: Text(
           subtitle,

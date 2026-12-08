@@ -10,9 +10,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/report.dart';
 import '../models/category_model.dart';
 import '../models/location_model.dart';
+import '../models/notification_model.dart';
 import '../utils/location_helper.dart';
 import '../utils/image_helper.dart';
-import '../utils/app_snackbar.dart';
+import '../utils/snackbar_helper.dart';
 
 class FormReportScreen extends StatefulWidget {
   final Report? report;
@@ -30,22 +31,18 @@ class _FormReportScreenState extends State<FormReportScreen> {
   late TextEditingController _descriptionController;
   late TextEditingController _gpsAddressController;
 
-  // Master data dari Firestore
   List<CategoryModel> _categories = [];
   List<LocationModel> _locations = [];
   bool _isLoadingMasterData = true;
 
-  // State ID
   String _selectedCategoryId = '';
   String? _selectedLocationId;
   String _selectedUrgency = 'Sedang';
 
-  // State GPS
   double? _latitude;
   double? _longitude;
   bool _isLoadingLocation = false;
 
-  // State Foto
   File? _selectedImage;
   String? _existingImageUrl;
 
@@ -115,7 +112,7 @@ class _FormReportScreenState extends State<FormReportScreen> {
     } catch (e) {
       setState(() => _isLoadingMasterData = false);
       if (mounted) {
-        AppSnackBar.show(context, 'Gagal memuat data master: $e', isError: true);
+        SnackbarHelper.show(context, 'Gagal memuat data master: $e', isError: true);
       }
     }
   }
@@ -142,7 +139,7 @@ class _FormReportScreenState extends State<FormReportScreen> {
       });
     } catch (e) {
       if (mounted) {
-        AppSnackBar.show(context, e.toString(), isError: true);
+        SnackbarHelper.show(context, e.toString(), isError: true);
       }
     } finally {
       if (mounted) setState(() => _isLoadingLocation = false);
@@ -162,7 +159,7 @@ class _FormReportScreenState extends State<FormReportScreen> {
     final isValid = _formKey.currentState!.validate();
 
     if (_selectedImage == null && _existingImageUrl == null) {
-      AppSnackBar.show(context, 'Foto bukti kerusakan wajib diunggah!', isError: true);
+      SnackbarHelper.show(context, 'Foto bukti kerusakan wajib diunggah!', isError: true);
       return;
     }
 
@@ -178,12 +175,10 @@ class _FormReportScreenState extends State<FormReportScreen> {
       try {
         String? imageUrl = _existingImageUrl;
 
-        // Konversi foto ke Base64 (100% Gratis)
         if (_selectedImage != null) {
           imageUrl = await ImageHelper.convertFileToBase64(_selectedImage!);
         }
 
-        // Ambil objek kategori
         final selectedCatObj = _categories.firstWhere(
           (c) => c.id == _selectedCategoryId,
           orElse: () => CategoryModel(
@@ -195,7 +190,6 @@ class _FormReportScreenState extends State<FormReportScreen> {
           ),
         );
 
-        // Tentukan nama lokasi
         String finalLocationName = _gpsAddressController.text;
         if (_selectedLocationId != 'custom_gps' && _selectedLocationId != null) {
           final selectedLocObj = _locations.firstWhere(
@@ -215,6 +209,7 @@ class _FormReportScreenState extends State<FormReportScreen> {
             FirebaseFirestore.instance.collection('reports').doc().id;
 
         final currentUser = FirebaseAuth.instance.currentUser;
+        final userIdToSave = widget.report?.userId ?? currentUser?.uid ?? '';
 
         final newReport = Report(
           id: reportId,
@@ -231,23 +226,38 @@ class _FormReportScreenState extends State<FormReportScreen> {
           imagePath: imageUrl,
           latitude: _latitude,
           longitude: _longitude,
-          userId: widget.report?.userId ?? currentUser?.uid,
+          userId: userIdToSave,
         );
 
-        // Simpan ke Firestore
         await FirebaseFirestore.instance
             .collection('reports')
             .doc(reportId)
             .set(newReport.toMap());
 
+        // Simpan dokumen notifikasi otomatis ke Firestore
+        final notifId = FirebaseFirestore.instance.collection('notifications').doc().id;
+        final notification = NotificationModel(
+          id: notifId,
+          userId: userIdToSave,
+          title: widget.report == null ? 'Laporan Berhasil Dikirim' : 'Laporan Diperbarui',
+          message: widget.report == null
+              ? 'Laporan "${newReport.title}" telah diterima dan masuk antrean verifikasi.'
+              : 'Perubahan pada laporan "${newReport.title}" telah disimpan.',
+          timestamp: DateTime.now(),
+        );
+        await FirebaseFirestore.instance
+            .collection('notifications')
+            .doc(notifId)
+            .set(notification.toMap());
+
         if (!mounted) return;
-        Navigator.pop(context); // Tutup loading dialog
-        Navigator.pop(context, newReport); // Kembali ke layar sebelumnya
-        AppSnackBar.show(context, 'Laporan berhasil disimpan ke Firestore!');
+        Navigator.pop(context);
+        Navigator.pop(context, newReport);
+        SnackbarHelper.show(context, 'Laporan berhasil dikirim!');
       } catch (e) {
         if (!mounted) return;
-        Navigator.pop(context); // Tutup loading dialog
-        AppSnackBar.show(context, 'Gagal mengirim laporan: $e', isError: true);
+        Navigator.pop(context);
+        SnackbarHelper.show(context, 'Gagal mengirim laporan: $e', isError: true);
       }
     }
   }
@@ -268,7 +278,6 @@ class _FormReportScreenState extends State<FormReportScreen> {
                 key: _formKey,
                 child: ListView(
                   children: [
-                    // --- AREA FOTO ---
                     const Text(
                       'Foto Bukti Kerusakan*',
                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
@@ -316,7 +325,6 @@ class _FormReportScreenState extends State<FormReportScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // --- JUDUL ---
                     TextFormField(
                       controller: _titleController,
                       decoration: const InputDecoration(
@@ -329,7 +337,6 @@ class _FormReportScreenState extends State<FormReportScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // --- DROPDOWN LOKASI / GEDUNG DARI FIRESTORE + TOMBOL GPS ---
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -407,7 +414,6 @@ class _FormReportScreenState extends State<FormReportScreen> {
                     ],
                     const SizedBox(height: 16),
 
-                    // --- DROPDOWN KATEGORI DARI FIRESTORE ---
                     DropdownButtonFormField<String>(
                       value: _categories.any((c) => c.id == _selectedCategoryId)
                           ? _selectedCategoryId
@@ -428,7 +434,6 @@ class _FormReportScreenState extends State<FormReportScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // --- URGENSI ---
                     DropdownButtonFormField<String>(
                       value: _selectedUrgency,
                       decoration: const InputDecoration(
@@ -442,7 +447,6 @@ class _FormReportScreenState extends State<FormReportScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // --- DESKRIPSI ---
                     TextFormField(
                       controller: _descriptionController,
                       maxLines: 3,

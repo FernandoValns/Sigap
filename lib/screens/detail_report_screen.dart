@@ -1,155 +1,341 @@
-import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-
 import '../models/report.dart';
+import '../models/notification_model.dart';
+import '../utils/snackbar_helper.dart';
 import 'form_report_screen.dart';
 
-class DetailReportScreen extends StatelessWidget {
+class DetailReportScreen extends StatefulWidget {
   final Report report;
 
   const DetailReportScreen({super.key, required this.report});
 
   @override
+  State<DetailReportScreen> createState() => _DetailReportScreenState();
+}
+
+class _DetailReportScreenState extends State<DetailReportScreen> {
+  late Report _currentReport;
+  bool _isAdmin = false;
+  bool _isUpdatingStatus = false;
+  late String _selectedStatus;
+
+  final List<String> _statuses = [
+    'Menunggu Verifikasi',
+    'Diproses',
+    'Selesai',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _currentReport = widget.report;
+    _selectedStatus = widget.report.status;
+    _checkAdminRole();
+  }
+
+  Future<void> _checkAdminRole() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      final nim = user.email?.split('@').first ?? '';
+      if (nim.isNotEmpty) {
+        final doc = await FirebaseFirestore.instance.collection('users').doc(nim).get();
+        if (doc.exists) {
+          final data = doc.data();
+          if (data != null && data['role'] == 'admin') {
+            setState(() {
+              _isAdmin = true;
+            });
+          }
+        }
+      }
+    }
+  }
+
+  Future<void> _updateReportStatus(String newStatus) async {
+    setState(() => _isUpdatingStatus = true);
+
+    try {
+      final newColor = Report.getStatusColor(newStatus);
+
+      await FirebaseFirestore.instance.collection('reports').doc(_currentReport.id).update({
+        'status': newStatus,
+        'statusColorValue': newColor.value,
+      });
+
+      if (_currentReport.userId != null && _currentReport.userId!.isNotEmpty) {
+        final notifId = FirebaseFirestore.instance.collection('notifications').doc().id;
+        final notification = NotificationModel(
+          id: notifId,
+          userId: _currentReport.userId!,
+          title: 'Status Laporan Berubah',
+          message: 'Laporan "${_currentReport.title}" kini berstatus: $newStatus.',
+          timestamp: DateTime.now(),
+        );
+        await FirebaseFirestore.instance.collection('notifications').doc(notifId).set(notification.toMap());
+      }
+
+      setState(() {
+        _currentReport.status = newStatus;
+        _currentReport.statusColor = newColor;
+        _selectedStatus = newStatus;
+      });
+
+      if (!mounted) return;
+      SnackbarHelper.show(context, 'Status laporan berhasil diperbarui ke: $newStatus');
+    } catch (e) {
+      if (!mounted) return;
+      SnackbarHelper.show(context, 'Gagal memperbarui status: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _isUpdatingStatus = false);
+    }
+  }
+
+  Widget _buildImageWidget(String imagePath) {
+    if (imagePath.startsWith('data:image')) {
+      final base64String = imagePath.split(',').last;
+      return Image.memory(
+        base64Decode(base64String),
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: 220,
+        errorBuilder: (ctx, err, stack) => _buildPlaceholderImage(),
+      );
+    } else if (imagePath.startsWith('http')) {
+      return Image.network(
+        imagePath,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: 220,
+        errorBuilder: (ctx, err, stack) => _buildPlaceholderImage(),
+      );
+    } else {
+      return _buildPlaceholderImage();
+    }
+  }
+
+  Widget _buildPlaceholderImage() {
+    return Container(
+      height: 220,
+      width: double.infinity,
+      color: Colors.grey[300],
+      child: const Center(
+        child: Icon(Icons.broken_image_rounded, size: 50, color: Colors.grey),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    final currentUserId = currentUser?.uid ?? '';
+    final currentNim = currentUser?.email?.split('@').first ?? '';
+    final isOwner = _currentReport.userId == currentUserId || _currentReport.userId == currentNim;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Detail Laporan'),
+        title: const Text('Detail Laporan', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          // Tombol Edit (Update) - Hanya jika status masih 'Menunggu Verifikasi'
-          if (report.status == 'Menunggu Verifikasi')
+          if (isOwner) ...[
             IconButton(
-              icon: const Icon(Icons.edit),
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: 'Edit Laporan',
               onPressed: () async {
-                final updatedReport = await Navigator.push<Report>(
+                final updatedReport = await Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => FormReportScreen(report: report),
+                    builder: (context) => FormReportScreen(report: _currentReport),
                   ),
                 );
-                if (updatedReport != null) {
-                  Navigator.pop(context, {
-                    'action': 'update',
-                    'data': updatedReport,
+
+                if (updatedReport != null && updatedReport is Report) {
+                  setState(() {
+                    _currentReport = updatedReport;
+                    _selectedStatus = updatedReport.status;
                   });
                 }
               },
             ),
-          // Tombol Hapus (Delete)
-          IconButton(
-            icon: const Icon(Icons.delete, color: Colors.red),
-            onPressed: () {
-              // Dialog konfirmasi hapus
-              showDialog(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('Hapus Laporan'),
-                  content: const Text(
-                    'Apakah Anda yakin ingin membatalkan/menghapus laporan ini?',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Batal'),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.pop(ctx); // Tutup dialog
-                        Navigator.pop(context, {
-                          'action': 'delete',
-                          'id': report.id,
-                        }); // Kembali dengan flag hapus
-                      },
-                      child: const Text(
-                        'Hapus',
-                        style: TextStyle(color: Colors.red),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              tooltip: 'Hapus Laporan',
+              onPressed: () {
+                _showDeleteConfirmationDialog(context);
+              },
+            ),
+          ],
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
+      body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            report.imagePath != null
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: report.imagePath!.startsWith('data:image')
-                        ? Image.memory(
-                            base64Decode(report.imagePath!.split(',').last),
-                            height: 200,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                          )
-                        : report.imagePath!.startsWith('http')
-                            ? Image.network(
-                                report.imagePath!,
-                                height: 200,
-                                width: double.infinity,
-                                fit: BoxFit.cover,
-                              )
-                            : kIsWeb
-                                ? Image.network(
-                                    report.imagePath!,
-                                    height: 200,
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                  )
-                                : Image.file(
-                                    File(report.imagePath!),
-                                    height: 200,
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                  ),
-                  )
-                : Container(
-                    height: 180,
-                    width: double.infinity,
-                    color: Colors.grey[300],
-                    child: const Icon(Icons.image, size: 80),
+            if (_currentReport.imagePath != null && _currentReport.imagePath!.isNotEmpty)
+              _buildImageWidget(_currentReport.imagePath!)
+            else
+              _buildPlaceholderImage(),
+            Padding(
+              padding: const EdgeInsets.all(20.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Chip(
+                        label: Text(
+                          _currentReport.status,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                        backgroundColor: _currentReport.statusColor,
+                      ),
+                      Text(
+                        _currentReport.date,
+                        style: const TextStyle(color: Color(0xFF627D98), fontSize: 12),
+                      ),
+                    ],
                   ),
-            const SizedBox(height: 16),
-            Text(
-              report.title,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Lokasi: ${report.location}',
-              style: TextStyle(color: Colors.grey[700]),
-            ),
-            Text(
-              'Kategori: ${report.category}',
-              style: TextStyle(color: Colors.grey[700]),
-            ),
-            Text(
-              'Urgensi: ${report.urgency}',
-              style: TextStyle(color: Colors.grey[700]),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Deskripsi:',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            Text(report.description),
-            const Spacer(),
-            Chip(
-              label: Text(
-                report.status,
-                style: const TextStyle(color: Colors.white),
+                  const SizedBox(height: 12),
+
+                  if (_isAdmin) ...[
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F766E).withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFF0F766E).withValues(alpha: 0.3)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.build_circle_outlined, color: Color(0xFF0F766E)),
+                              SizedBox(width: 8),
+                              Text(
+                                'Tindak Lanjut Laporan',
+                                style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F766E)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          const Text('Pilih Status Penanganan:', style: TextStyle(fontSize: 12, color: Color(0xFF627D98))),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: DropdownButtonFormField<String>(
+                                  value: _statuses.contains(_selectedStatus) ? _selectedStatus : _statuses.first,
+                                  decoration: const InputDecoration(
+                                    border: OutlineInputBorder(),
+                                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  ),
+                                  items: _statuses
+                                      .map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 13))))
+                                      .toList(),
+                                  onChanged: (val) {
+                                    if (val != null) {
+                                      setState(() => _selectedStatus = val);
+                                    }
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              ElevatedButton(
+                                onPressed: _isUpdatingStatus ? null : () => _updateReportStatus(_selectedStatus),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF0F766E),
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                ),
+                                child: _isUpdatingStatus
+                                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                                    : const Text('Simpan'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+
+                  Text(
+                    _currentReport.title,
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF102A43)),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF0F766E)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _currentReport.location,
+                          style: const TextStyle(fontSize: 14, color: Color(0xFF486581), fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(Icons.category_outlined, size: 18, color: Color(0xFF0F766E)),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Kategori: ${_currentReport.category}',
+                        style: const TextStyle(fontSize: 14, color: Color(0xFF486581)),
+                      ),
+                      const SizedBox(width: 16),
+                      const Icon(Icons.warning_amber_rounded, size: 18, color: Colors.orange),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Urgensi: ${_currentReport.urgency}',
+                        style: const TextStyle(fontSize: 14, color: Color(0xFF486581)),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 32),
+                  const Text(
+                    'Deskripsi Kerusakan',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF102A43)),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _currentReport.description,
+                    style: const TextStyle(fontSize: 14, color: Color(0xFF334E68), height: 1.5),
+                  ),
+                ],
               ),
-              backgroundColor: report.statusColor,
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showDeleteConfirmationDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Laporan'),
+        content: const Text('Apakah Anda yakin ingin membatalkan/menghapus laporan ini?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.pop(context, {'action': 'delete', 'id': _currentReport.id});
+            },
+            child: const Text('Hapus', style: TextStyle(color: Colors.red)),
+          ),
+        ],
       ),
     );
   }

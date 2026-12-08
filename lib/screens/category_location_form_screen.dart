@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/category_model.dart';
 import '../models/location_model.dart';
-import '../utils/app_snackbar.dart';
+import '../utils/snackbar_helper.dart';
 
 class CategoryLocationFormScreen extends StatefulWidget {
   final CategoryModel? category;
@@ -147,15 +147,15 @@ class _CategoryLocationFormScreenState
 
         if (!mounted) return;
         Navigator.pop(context);
-        AppSnackBar.show(
+        SnackbarHelper.show(
           context,
           widget.isCategory
-              ? 'Kategori berhasil disimpan ke Firestore'
-              : 'Lokasi gedung berhasil disimpan ke Firestore',
+              ? 'Kategori berhasil disimpan'
+              : 'Lokasi gedung berhasil disimpan',
         );
       } catch (e) {
         if (!mounted) return;
-        AppSnackBar.show(context, 'Gagal menyimpan: $e', isError: true);
+        SnackbarHelper.show(context, 'Gagal menyimpan: $e', isError: true);
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }
@@ -183,8 +183,8 @@ class _CategoryLocationFormScreenState
             children: [
               Text(
                 widget.isCategory
-                    ? 'Formulir Master Data Kategori (Firestore)'
-                    : 'Formulir Master Data Gedung (Firestore)',
+                    ? 'Formulir Kategori Fasilitas'
+                    : 'Formulir Lokasi Gedung',
                 style: const TextStyle(
                   color: Color(0xFF0F766E),
                   fontWeight: FontWeight.w800,
@@ -193,7 +193,7 @@ class _CategoryLocationFormScreenState
               ),
               const SizedBox(height: 4),
               const Text(
-                'Lengkapi field di bawah ini untuk mengelola data referensi database.',
+                'Lengkapi bidang di bawah ini untuk mengelola data referensi fasilitas.',
                 style: TextStyle(
                   color: Color(0xFF627D98),
                   fontSize: 12,
@@ -201,7 +201,6 @@ class _CategoryLocationFormScreenState
               ),
               const SizedBox(height: 24),
 
-              // Field 1: Nama
               TextFormField(
                 controller: _nameController,
                 decoration: InputDecoration(
@@ -217,7 +216,6 @@ class _CategoryLocationFormScreenState
               ),
               const SizedBox(height: 16),
 
-              // Field 2: Kode
               TextFormField(
                 controller: _codeController,
                 decoration: const InputDecoration(
@@ -246,7 +244,6 @@ class _CategoryLocationFormScreenState
               ),
               const SizedBox(height: 16),
 
-              // Field 4: Deskripsi / Penanggung Jawab
               TextFormField(
                 controller: _descOrPicController,
                 maxLines: widget.isCategory ? 3 : 1,
@@ -276,7 +273,6 @@ class _CategoryLocationFormScreenState
               ),
               const SizedBox(height: 20),
 
-              // Switch: Status Aktif Master Data
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
@@ -293,7 +289,7 @@ class _CategoryLocationFormScreenState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Status Aktif Master Data',
+                            'Status Aktif Data',
                             style: TextStyle(fontWeight: FontWeight.bold),
                           ),
                           SizedBox(height: 2),
@@ -314,7 +310,6 @@ class _CategoryLocationFormScreenState
               ),
               const SizedBox(height: 32),
 
-              // Button Simpan
               FilledButton.icon(
                 onPressed: _isLoading ? null : _save,
                 icon: _isLoading
@@ -324,7 +319,7 @@ class _CategoryLocationFormScreenState
                         child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                       )
                     : const Icon(Icons.save_rounded),
-                label: Text(_isLoading ? 'MENYIMPAN...' : 'SIMPAN KE FIRESTORE'),
+                label: Text(_isLoading ? 'MENYIMPAN...' : 'SIMPAN DATA'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
                   backgroundColor: const Color(0xFF0F766E),
