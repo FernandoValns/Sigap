@@ -1,8 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import '../models/report.dart';
 
 class GeminiService {
   static const String apiKey = 'disini taruh key apinya';
+
+  static const List<String> _freeModels = [
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-4-neon',
+  ];
 
   static GenerativeModel _getStudentModel(String modelName) {
     return GenerativeModel(
@@ -39,14 +46,14 @@ class GeminiService {
     String userMessage,
     List<Content> history,
   ) async {
-    if (apiKey.trim().isEmpty) {
-      return 'Mohon masukkan Gemini API Key Anda terlebih dahulu.';
+    final trimmedKey = apiKey.trim();
+    if (trimmedKey.isEmpty || trimmedKey == 'disini taruh key apinya') {
+      return 'Mohon masukkan Gemini API Key yang valid terlebih dahulu.';
     }
 
-    // Daftar model khusus Gratis (Free Tier) tanpa billing
-    final freeModels = ['gemini-1.5-flash-latest', 'gemini-1.5-flash-8b', 'gemini-2.0-flash-exp'];
+    String? lastError;
 
-    for (final modelName in freeModels) {
+    for (final modelName in _freeModels) {
       try {
         final model = _getStudentModel(modelName);
         final contents = [...history, Content.text(userMessage)];
@@ -54,24 +61,24 @@ class GeminiService {
         if (response.text != null && response.text!.isNotEmpty) {
           return response.text!;
         }
-      } catch (_) {
-        // Coba model gratis berikutnya
+      } catch (e) {
+        lastError = e.toString();
+        debugPrint('Error model $modelName: $lastError');
         continue;
       }
     }
 
-    return 'Gagal menghubungkan ke Gemini AI Free Tier. Pastikan API Key dari Google AI Studio valid.';
+    return 'Gagal menghubungkan ke Gemini AI. Detail: ${lastError ?? 'Respons kosong'}';
   }
 
   static Future<String> askAdminAssistant(
     String adminQuery,
     List<Report> currentReports,
   ) async {
-    if (apiKey.trim().isEmpty) {
-      return 'Mohon masukkan Gemini API Key Anda terlebih dahulu.';
+    final trimmedKey = apiKey.trim();
+    if (trimmedKey.isEmpty || trimmedKey == 'disini taruh key apinya') {
+      return 'Mohon masukkan Gemini API Key yang valid terlebih dahulu.';
     }
-
-    final freeModels = ['gemini-1.5-flash-latest', 'gemini-1.5-flash-8b', 'gemini-2.0-flash-exp'];
 
     final reportsSummary = currentReports.map((r) => {
       'id': r.id,
@@ -88,18 +95,22 @@ class GeminiService {
         '$reportsSummary\n\n'
         'Pertanyaan Petugas: $adminQuery';
 
-    for (final modelName in freeModels) {
+    String? lastError;
+
+    for (final modelName in _freeModels) {
       try {
         final model = _getAdminModel(modelName);
         final response = await model.generateContent([Content.text(prompt)]);
         if (response.text != null && response.text!.isNotEmpty) {
           return response.text!;
         }
-      } catch (_) {
+      } catch (e) {
+        lastError = e.toString();
+        debugPrint('Error model $modelName: $lastError');
         continue;
       }
     }
 
-    return 'Gagal menganalisis data laporan via Gemini AI Free Tier.';
+    return 'Gagal menganalisis data laporan via Gemini AI. Detail: ${lastError ?? 'Respons kosong'}';
   }
 }
