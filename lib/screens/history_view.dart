@@ -13,91 +13,103 @@ class HistoryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final currentUser = FirebaseAuth.instance.currentUser;
-    final isAdmin = currentUser?.email?.contains('admin') ?? false;
-
-    // Isolasi Data:
-    // - Jika Admin: Menampilkan semua laporan kampus secara global.
-    // - Jika Mahasiswa: Hanya menampilkan laporan yang dibuat oleh UID user tersebut.
-    final reportsQuery = isAdmin
-        ? FirebaseFirestore.instance.collection('reports')
-        : FirebaseFirestore.instance
-            .collection('reports')
-            .where('userId', isEqualTo: currentUser?.uid);
+    final nim = currentUser?.email?.split('@').first ?? '';
 
     return AppScaffold(
       title: 'Riwayat Laporan',
-      body: StreamBuilder<QuerySnapshot>(
-        stream: reportsQuery.snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: Color(0xFF0F766E)),
-            );
+      body: FutureBuilder<DocumentSnapshot>(
+        future: nim.isNotEmpty
+            ? FirebaseFirestore.instance.collection('users').doc(nim).get()
+            : null,
+        builder: (context, userSnapshot) {
+          bool isAdmin = false;
+          if (userSnapshot.hasData && userSnapshot.data != null && userSnapshot.data!.exists) {
+            final userData = userSnapshot.data!.data() as Map<String, dynamic>?;
+            isAdmin = userData?['role'] == 'admin';
           }
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Text('Terjadi kesalahan: ${snapshot.error}'),
-            );
-          }
+          final Query reportsQuery = isAdmin
+              ? FirebaseFirestore.instance.collection('reports')
+              : FirebaseFirestore.instance
+                  .collection('reports')
+                  .where('userId', whereIn: [currentUser?.uid, nim]);
 
-          final docs = snapshot.data?.docs ?? [];
-          if (docs.isEmpty) {
-            return const Center(
-              child: Text(
-                'Belum ada riwayat laporan.\nSemua laporan yang Anda kirim akan muncul di sini.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF627D98)),
-              ),
-            );
-          }
+          return StreamBuilder<QuerySnapshot>(
+            stream: reportsQuery.snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(
+                  child: CircularProgressIndicator(color: Color(0xFF0F766E)),
+                );
+              }
 
-          final reports = docs
-              .map((doc) => Report.fromMap(doc.data() as Map<String, dynamic>))
-              .toList();
+              if (snapshot.hasError) {
+                return Center(
+                  child: Text('Terjadi kesalahan: ${snapshot.error}'),
+                );
+              }
 
-          return ListView(
-            children: [
-              Text(
-                isAdmin ? 'Semua Laporan Kampus (Mode Admin)' : 'Pantau progres laporanmu',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                isAdmin
-                    ? 'Menampilkan seluruh laporan kerusakan dari semua mahasiswa.'
-                    : 'Riwayat laporan pribadi Anda yang tersimpan di Cloud Firestore.',
-                style: const TextStyle(color: Color(0xFF627D98)),
-              ),
-              const SizedBox(height: 20),
-              ...reports.map((report) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: ReportCard(
-                      title: report.title,
-                      location: report.location,
-                      status: report.status,
-                      statusColor: report.statusColor,
-                      date: report.date,
-                      onTap: () async {
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => DetailReportScreen(report: report),
-                          ),
-                        );
+              final docs = snapshot.data?.docs ?? [];
+              if (docs.isEmpty) {
+                return Center(
+                  child: Text(
+                    isAdmin
+                        ? 'Belum ada laporan masuk dari civitas akademika.'
+                        : 'Belum ada riwayat laporan.\nLaporan yang Anda kirimkan akan muncul di sini.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFF627D98)),
+                  ),
+                );
+              }
 
-                        if (result != null && result is Map) {
-                          if (result['action'] == 'delete') {
-                            await FirebaseFirestore.instance
-                                .collection('reports')
-                                .doc(result['id'])
-                                .delete();
-                          }
-                        }
-                      },
-                    ),
-                  )),
-            ],
+              final reports = docs
+                  .map((doc) => Report.fromMap(doc.data() as Map<String, dynamic>))
+                  .toList();
+
+              return ListView(
+                children: [
+                  Text(
+                    isAdmin ? 'Semua Laporan' : 'Riwayat Laporan Saya',
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isAdmin
+                        ? 'Daftar seluruh laporan kerusakan fasilitas kampus.'
+                        : 'Daftar laporan kerusakan yang telah Anda kirimkan.',
+                    style: const TextStyle(color: Color(0xFF627D98)),
+                  ),
+                  const SizedBox(height: 20),
+                  ...reports.map((report) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: ReportCard(
+                          title: report.title,
+                          location: report.location,
+                          status: report.status,
+                          statusColor: report.statusColor,
+                          date: report.date,
+                          onTap: () async {
+                            final result = await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => DetailReportScreen(report: report),
+                              ),
+                            );
+
+                            if (result != null && result is Map) {
+                              if (result['action'] == 'delete') {
+                                await FirebaseFirestore.instance
+                                    .collection('reports')
+                                    .doc(result['id'])
+                                    .delete();
+                              }
+                            }
+                          },
+                        ),
+                      )),
+                ],
+              );
+            },
           );
         },
       ),

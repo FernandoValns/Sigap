@@ -7,6 +7,7 @@ import 'form_report_screen.dart';
 import 'category_location_list_screen.dart';
 import 'detail_report_screen.dart';
 import 'history_view.dart';
+import 'notifications_view.dart';
 import '../models/report.dart';
 import '../widgets/app_scaffold_widget.dart';
 import '../widgets/status_card_widgets.dart';
@@ -24,7 +25,12 @@ class DashboardView extends StatelessWidget {
         IconButton(
           tooltip: 'Notifikasi',
           icon: const Icon(Icons.notifications_none_rounded),
-          onPressed: () {},
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const NotificationsView()),
+            );
+          },
         ),
         const SizedBox(width: 8),
       ],
@@ -48,7 +54,6 @@ class DashboardView extends StatelessWidget {
               .map((doc) => Report.fromMap(doc.data() as Map<String, dynamic>))
               .toList();
 
-          // Hitung jumlah laporan berdasarkan status
           int menungguCount = reports.where((r) => r.status == 'Menunggu Verifikasi' || r.status == 'Menunggu').length;
           int diprosesCount = reports.where((r) => r.status == 'Diproses').length;
           int selesaiCount = reports.where((r) => r.status == 'Selesai').length;
@@ -154,7 +159,6 @@ class DashboardView extends StatelessWidget {
   }
 
   Widget _buildWelcomeCard(BuildContext context) {
-    // Ambil NIM dari email user yang sedang login, lalu ambil data dari koleksi 'users' di Firestore
     final user = FirebaseAuth.instance.currentUser;
     final nim = user?.email?.split('@').first ?? '';
 
@@ -228,70 +232,91 @@ class DashboardView extends StatelessWidget {
   }
 
   Widget _buildMasterDataCard(BuildContext context) {
-    return InkWell(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => const CategoryLocationListScreen(),
+    final user = FirebaseAuth.instance.currentUser;
+    final nim = user?.email?.split('@').first ?? '';
+
+    return FutureBuilder<DocumentSnapshot>(
+      future: nim.isNotEmpty
+          ? FirebaseFirestore.instance.collection('users').doc(nim).get()
+          : null,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || snapshot.data == null || !snapshot.data!.exists) {
+          return const SizedBox.shrink();
+        }
+
+        final data = snapshot.data!.data() as Map<String, dynamic>?;
+        final role = data?['role'] ?? 'student';
+
+        if (role != 'admin') {
+          return const SizedBox.shrink();
+        }
+
+        return InkWell(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const CategoryLocationListScreen(),
+              ),
+            );
+          },
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: const Color(0xFF0F766E).withValues(alpha: 0.25),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0F766E).withValues(alpha: 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F766E).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.folder_shared_rounded,
+                    color: Color(0xFF0F766E),
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Manajemen Kategori & Gedung',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: Color(0xFF102A43),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Color(0xFF0F766E),
+                ),
+              ],
+            ),
           ),
         );
       },
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: const Color(0xFF0F766E).withValues(alpha: 0.25),
-            width: 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0F766E).withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0F766E).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(
-                Icons.folder_shared_rounded,
-                color: Color(0xFF0F766E),
-                size: 26,
-              ),
-            ),
-            const SizedBox(width: 14),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Kategori & Lokasi Gedung',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: Color(0xFF102A43),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: Color(0xFF0F766E),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
