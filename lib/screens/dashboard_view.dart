@@ -13,6 +13,7 @@ import '../widgets/app_scaffold_widget.dart';
 import '../widgets/status_card_widgets.dart';
 import '../widgets/report_card_widget.dart';
 import '../widgets/gradient_container.dart';
+import '../widgets/gemini_chat_bottom_sheet.dart';
 
 class DashboardView extends StatelessWidget {
   const DashboardView({super.key});
@@ -201,28 +202,46 @@ class DashboardView extends StatelessWidget {
                 style: TextStyle(color: Colors.white70, height: 1.4),
               ),
               const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const FormReportScreen(),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const FormReportScreen(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.add_a_photo_outlined),
+                      label: const Text('Buat laporan'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF0F766E),
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
-                    );
-                  },
-                  icon: const Icon(Icons.add_a_photo_outlined),
-                  label: const Text('Buat laporan baru'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF0F766E),
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      GeminiChatBottomSheet.show(context);
+                    },
+                    icon: const Icon(Icons.auto_awesome_rounded, color: Colors.white),
+                    label: const Text('Tanya AI', style: TextStyle(color: Colors.white)),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      side: const BorderSide(color: Colors.white54),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
