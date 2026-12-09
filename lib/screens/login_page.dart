@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../services/auth_service.dart';
 import '../utils/snackbar_helper.dart';
-import '../widgets/main_layout_widget.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -33,13 +32,6 @@ class _LoginPageState extends State<LoginPage> {
       await _authService.signIn(
         identity: _identityController.text,
         password: _passwordController.text,
-      );
-
-      if (!mounted) return;
-
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const MainLayoutWidget()),
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -90,15 +82,27 @@ class _LoginPageState extends State<LoginPage> {
                         Align(
                           alignment: Alignment.centerLeft,
                           child: Container(
-                            padding: const EdgeInsets.all(14),
+                            padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.primary,
+                              color: const Color(0xFF001F41),
                               borderRadius: BorderRadius.circular(18),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF001F41).withValues(alpha: 0.2),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
                             ),
-                            child: const Icon(
-                              Icons.apartment_rounded,
-                              size: 34,
-                              color: Colors.white,
+                            child: Image.asset(
+                              'assets/sigap.png',
+                              height: 60,
+                              fit: BoxFit.contain,
+                              errorBuilder: (ctx, err, stack) => const Icon(
+                                Icons.apartment_rounded,
+                                size: 40,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
@@ -173,26 +177,9 @@ class _LoginPageState extends State<LoginPage> {
                                 )
                               : const Text('Masuk ke SIGAP'),
                         ),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: () {
-                            SnackbarHelper.show(context, 'Fitur SSO Kampus segera hadir.');
-                          },
-                          icon: const Icon(Icons.account_balance_outlined),
-                          label: const Text('Masuk dengan SSO Kampus'),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52),
-                            side: BorderSide(
-                              color: theme.colorScheme.primary.withOpacity(0.35),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 24),
                         Text(
-                          'Akses untuk mahasiswa dan dosen • ',
+                          'Akses untuk mahasiswa dan dosen',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: const Color(0xFF829AB1),

@@ -1,7 +1,6 @@
-// ignore_for_file: unused_import
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 
 import 'form_report_screen.dart';
 import 'category_location_list_screen.dart';
@@ -9,16 +8,20 @@ import 'detail_report_screen.dart';
 import 'history_view.dart';
 import 'notifications_view.dart';
 import '../models/report.dart';
+import '../providers/user_provider.dart';
 import '../widgets/app_scaffold_widget.dart';
 import '../widgets/status_card_widgets.dart';
 import '../widgets/report_card_widget.dart';
 import '../widgets/gradient_container.dart';
+import '../widgets/gemini_chat_bottom_sheet.dart';
 
 class DashboardView extends StatelessWidget {
   const DashboardView({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final userProvider = context.watch<UserProvider>();
+
     return AppScaffold(
       title: 'SIGAP - Sistem Pelaporan Kampus',
       actions: [
@@ -39,7 +42,7 @@ class DashboardView extends StatelessWidget {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
-              child: CircularProgressIndicator(color: Color(0xFF0F766E)),
+              child: CircularProgressIndicator(color: Color(0xFF001F41)),
             );
           }
 
@@ -60,7 +63,7 @@ class DashboardView extends StatelessWidget {
 
           return ListView(
             children: [
-              _buildWelcomeCard(context),
+              _buildWelcomeCard(context, userProvider.name),
               const SizedBox(height: 24),
               const Text(
                 'Status laporan',
@@ -88,8 +91,10 @@ class DashboardView extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
-              _buildMasterDataCard(context),
+              if (userProvider.isAdmin) ...[
+                const SizedBox(height: 24),
+                _buildMasterDataCard(context),
+              ],
               const SizedBox(height: 28),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -132,6 +137,7 @@ class DashboardView extends StatelessWidget {
                         status: report.status,
                         statusColor: report.statusColor,
                         date: report.date,
+                        imagePath: report.imagePath,
                         onTap: () async {
                           final result = await Navigator.push(
                             context,
@@ -158,51 +164,38 @@ class DashboardView extends StatelessWidget {
     );
   }
 
-  Widget _buildWelcomeCard(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    final nim = user?.email?.split('@').first ?? '';
-
-    return FutureBuilder<DocumentSnapshot>(
-      future: nim.isNotEmpty
-          ? FirebaseFirestore.instance.collection('users').doc(nim).get()
-          : null,
-      builder: (context, snapshot) {
-        String displayName = 'Pengguna';
-        if (snapshot.hasData && snapshot.data != null && snapshot.data!.exists) {
-          final data = snapshot.data!.data() as Map<String, dynamic>?;
-          displayName = data?['name'] ?? 'Pengguna';
-        }
-
-        return GradientContainer(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildWelcomeCard(BuildContext context, String displayName) {
+    return GradientContainer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Halo, $displayName!',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+              Expanded(
+                child: Text(
+                  'Halo, $displayName!',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
                   ),
-                  CircleAvatar(
-                    backgroundColor: Colors.white.withValues(alpha: 0.2),
-                    child: const Icon(Icons.person_outline, color: Colors.white),
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Bantu kampus tetap nyaman. Laporkan fasilitas yang perlu diperbaiki.',
-                style: TextStyle(color: Colors.white70, height: 1.4),
+              CircleAvatar(
+                backgroundColor: Colors.white.withValues(alpha: 0.2),
+                child: const Icon(Icons.person_outline, color: Colors.white),
               ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Bantu kampus tetap nyaman. Laporkan fasilitas yang perlu diperbaiki.',
+            style: TextStyle(color: Colors.white70, height: 1.4),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
                 child: FilledButton.icon(
                   onPressed: () {
                     Navigator.push(
@@ -213,10 +206,10 @@ class DashboardView extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.add_a_photo_outlined),
-                  label: const Text('Buat laporan baru'),
+                  label: const Text('Buat laporan'),
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF0F766E),
+                    foregroundColor: const Color(0xFF001F41),
                     minimumSize: const Size.fromHeight(48),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -224,99 +217,93 @@ class DashboardView extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                onPressed: () {
+                  GeminiChatBottomSheet.show(context);
+                },
+                icon: const Icon(Icons.auto_awesome_rounded, color: Colors.white),
+                label: const Text('Tanya AI', style: TextStyle(color: Colors.white)),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  side: const BorderSide(color: Colors.white54),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
             ],
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 
   Widget _buildMasterDataCard(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    final nim = user?.email?.split('@').first ?? '';
-
-    return FutureBuilder<DocumentSnapshot>(
-      future: nim.isNotEmpty
-          ? FirebaseFirestore.instance.collection('users').doc(nim).get()
-          : null,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data == null || !snapshot.data!.exists) {
-          return const SizedBox.shrink();
-        }
-
-        final data = snapshot.data!.data() as Map<String, dynamic>?;
-        final role = data?['role'] ?? 'student';
-
-        if (role != 'admin') {
-          return const SizedBox.shrink();
-        }
-
-        return InkWell(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const CategoryLocationListScreen(),
-              ),
-            );
-          },
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: const Color(0xFF0F766E).withValues(alpha: 0.25),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0F766E).withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F766E).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(
-                    Icons.folder_shared_rounded,
-                    color: Color(0xFF0F766E),
-                    size: 26,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Manajemen Kategori & Gedung',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          color: Color(0xFF102A43),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: Color(0xFF0F766E),
-                ),
-              ],
-            ),
+    return InkWell(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const CategoryLocationListScreen(),
           ),
         );
       },
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: const Color(0xFF001F41).withValues(alpha: 0.25),
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF001F41).withValues(alpha: 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF001F41).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.folder_shared_rounded,
+                color: Color(0xFF001F41),
+                size: 26,
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Manajemen Kategori & Gedung',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      color: Color(0xFF102A43),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: Color(0xFF001F41),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

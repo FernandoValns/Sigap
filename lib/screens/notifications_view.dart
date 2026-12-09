@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 import '../models/notification_model.dart';
+import '../providers/user_provider.dart';
+import '../widgets/app_scaffold_widget.dart';
 
 class NotificationsView extends StatelessWidget {
   const NotificationsView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    final userId = user?.uid ?? '';
-    final nim = user?.email?.split('@').first ?? '';
+    final userProvider = context.watch<UserProvider>();
+    final userId = userProvider.uid;
+    final nim = userProvider.nim;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notifikasi Saya', style: TextStyle(fontWeight: FontWeight.w800)),
-      ),
+    return AppScaffold(
+      title: 'Notifikasi Saya',
+      padding: EdgeInsets.zero,
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
             .collection('notifications')
@@ -23,7 +24,7 @@ class NotificationsView extends StatelessWidget {
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: Color(0xFF0F766E)));
+            return const Center(child: CircularProgressIndicator(color: Color(0xFF001F41)));
           }
 
           if (snapshot.hasError) {
@@ -61,10 +62,10 @@ class NotificationsView extends StatelessWidget {
                   leading: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0F766E).withValues(alpha: 0.1),
+                      color: const Color(0xFF001F41).withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.notifications_active_rounded, color: Color(0xFF0F766E)),
+                    child: const Icon(Icons.notifications_active_rounded, color: Color(0xFF001F41)),
                   ),
                   title: Text(
                     notif.title,

@@ -36,15 +36,13 @@ class AuthService {
       final docSnap = await userDocRef.get();
 
       if (!docSnap.exists) {
-        final isAdmin = user.email?.contains('admin') ?? false;
-
         await userDocRef.set({
           'uid': user.uid,
           'nim': nim,
-          'name': isAdmin ? 'Petugas Admin' : 'Mahasiswa SIGAP',
-          'studyProgram': isAdmin ? 'Manajemen Sarpras' : 'S-1 Ilmu Komputer',
+          'name': 'Mahasiswa SIGAP',
+          'Prodi': 'S-1 Ilmu Komputer',
           'email': user.email,
-          'role': isAdmin ? 'admin' : 'student',
+          'role': 'student',
           'createdAt': FieldValue.serverTimestamp(),
         });
       }

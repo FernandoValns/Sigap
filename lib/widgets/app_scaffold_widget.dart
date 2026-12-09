@@ -6,6 +6,7 @@ class AppScaffold extends StatelessWidget {
   final List<Widget>? actions;
   final Widget? floatingActionButton;
   final EdgeInsetsGeometry? padding;
+  final PreferredSizeWidget? bottom;
 
   const AppScaffold({
     super.key,
@@ -14,6 +15,7 @@ class AppScaffold extends StatelessWidget {
     this.actions,
     this.floatingActionButton,
     this.padding,
+    this.bottom,
   });
 
   @override
@@ -32,6 +34,7 @@ class AppScaffold extends StatelessWidget {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         actions: actions,
+        bottom: bottom,
       ),
       body: Container(
         width: double.infinity,
