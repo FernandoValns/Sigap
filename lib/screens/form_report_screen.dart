@@ -14,6 +14,7 @@ import '../models/notification_model.dart';
 import '../utils/location_helper.dart';
 import '../utils/image_helper.dart';
 import '../utils/snackbar_helper.dart';
+import '../widgets/app_scaffold_widget.dart';
 
 class FormReportScreen extends StatefulWidget {
   final Report? report;
@@ -94,9 +95,11 @@ class _FormReportScreenState extends State<FormReportScreen> {
       setState(() {
         _categories = catSnap.docs
             .map((d) => CategoryModel.fromMap(d.data()))
+            .where((c) => c.isActive || c.id == _selectedCategoryId)
             .toList();
         _locations = locSnap.docs
             .map((d) => LocationModel.fromMap(d.data()))
+            .where((l) => l.isActive || l.id == _selectedLocationId)
             .toList();
 
         if (_categories.isNotEmpty && (_selectedCategoryId.isEmpty || !_categories.any((c) => c.id == _selectedCategoryId))) {
@@ -156,6 +159,11 @@ class _FormReportScreenState extends State<FormReportScreen> {
   }
 
   Future<void> _saveForm() async {
+    if (widget.report != null && widget.report!.status != 'Menunggu Verifikasi') {
+      SnackbarHelper.show(context, 'Laporan yang telah diproses atau selesai tidak dapat diubah.', isError: true);
+      return;
+    }
+
     final isValid = _formKey.currentState!.validate();
 
     if (_selectedImage == null && _existingImageUrl == null) {
@@ -168,7 +176,7 @@ class _FormReportScreenState extends State<FormReportScreen> {
         context: context,
         barrierDismissible: false,
         builder: (_) => const Center(
-          child: CircularProgressIndicator(color: Color(0xFF0F766E)),
+          child: CircularProgressIndicator(color: Color(0xFF001F41)),
         ),
       );
 
@@ -266,17 +274,14 @@ class _FormReportScreenState extends State<FormReportScreen> {
   Widget build(BuildContext context) {
     final isEditing = widget.report != null;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isEditing ? 'Edit Laporan' : 'Buat Laporan Baru'),
-      ),
+    return AppScaffold(
+      title: isEditing ? 'Edit Laporan' : 'Buat Laporan Baru',
+      padding: const EdgeInsets.all(16.0),
       body: _isLoadingMasterData
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF0F766E)))
-          : Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Form(
-                key: _formKey,
-                child: ListView(
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF001F41)))
+          : Form(
+              key: _formKey,
+              child: ListView(
                   children: [
                     const Text(
                       'Foto Bukti Kerusakan*',
@@ -293,7 +298,7 @@ class _FormReportScreenState extends State<FormReportScreen> {
                           border: Border.all(
                             color: (_selectedImage == null && _existingImageUrl == null)
                                 ? Colors.grey
-                                : Colors.teal,
+                                : const Color(0xFF001F41),
                             width: 2,
                           ),
                         ),
@@ -343,10 +348,10 @@ class _FormReportScreenState extends State<FormReportScreen> {
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             isExpanded: true,
-                            value: _selectedLocationId != 'custom_gps' &&
+                            value: _selectedLocationId == 'custom_gps' ||
                                     _locations.any((l) => l.id == _selectedLocationId)
                                 ? _selectedLocationId
-                                : (_locations.isNotEmpty ? _locations.first.id : null),
+                                : (_locations.isNotEmpty ? _locations.first.id : 'custom_gps'),
                             decoration: const InputDecoration(
                               labelText: 'Lokasi / Gedung*',
                               border: OutlineInputBorder(),
@@ -430,7 +435,9 @@ class _FormReportScreenState extends State<FormReportScreen> {
                             ),
                           )
                           .toList(),
-                      onChanged: (val) => setState(() => _selectedCategoryId = val!),
+                      onChanged: (val) {
+                        if (val != null) setState(() => _selectedCategoryId = val);
+                      },
                     ),
                     const SizedBox(height: 16),
 
@@ -443,7 +450,9 @@ class _FormReportScreenState extends State<FormReportScreen> {
                       items: _urgencies
                           .map((u) => DropdownMenuItem(value: u, child: Text(u)))
                           .toList(),
-                      onChanged: (val) => setState(() => _selectedUrgency = val!),
+                      onChanged: (val) {
+                        if (val != null) setState(() => _selectedUrgency = val);
+                      },
                     ),
                     const SizedBox(height: 16),
 
@@ -463,7 +472,7 @@ class _FormReportScreenState extends State<FormReportScreen> {
                     ElevatedButton(
                       onPressed: _saveForm,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0F766E),
+                        backgroundColor: const Color(0xFF001F41),
                         minimumSize: const Size.fromHeight(50),
                       ),
                       child: Text(
@@ -474,7 +483,6 @@ class _FormReportScreenState extends State<FormReportScreen> {
                   ],
                 ),
               ),
-            ),
     );
   }
 

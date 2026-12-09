@@ -17,7 +17,7 @@ class SnackbarHelper {
             fontWeight: FontWeight.w600,
           ),
         ),
-        backgroundColor: isError ? const Color(0xFFB42318) : const Color(0xFF0F766E),
+        backgroundColor: isError ? const Color(0xFFB42318) : const Color(0xFF001F41),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),

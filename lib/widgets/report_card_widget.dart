@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 
 class ReportCard extends StatelessWidget {
@@ -6,6 +7,7 @@ class ReportCard extends StatelessWidget {
   final String status;
   final Color statusColor;
   final String date;
+  final String? imagePath;
   final VoidCallback? onTap;
 
   const ReportCard({
@@ -15,8 +17,50 @@ class ReportCard extends StatelessWidget {
     required this.status,
     required this.statusColor,
     required this.date,
+    this.imagePath,
     this.onTap,
   });
+
+  Widget _buildThumbnail() {
+    if (imagePath != null && imagePath!.isNotEmpty) {
+      if (imagePath!.startsWith('data:image')) {
+        try {
+          final base64String = imagePath!.split(',').last;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(
+              base64Decode(base64String),
+              fit: BoxFit.cover,
+              width: 50,
+              height: 50,
+              errorBuilder: (ctx, err, stack) => _defaultIcon(),
+            ),
+          );
+        } catch (_) {
+          return _defaultIcon();
+        }
+      } else if (imagePath!.startsWith('http')) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.network(
+            imagePath!,
+            fit: BoxFit.cover,
+            width: 50,
+            height: 50,
+            errorBuilder: (ctx, err, stack) => _defaultIcon(),
+          ),
+        );
+      }
+    }
+    return _defaultIcon();
+  }
+
+  Widget _defaultIcon() {
+    return const Icon(
+      Icons.image_outlined,
+      color: Color(0xFF001F41),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,13 +78,10 @@ class ReportCard extends StatelessWidget {
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F766E).withValues(alpha: 0.1),
+                  color: const Color(0xFF001F41).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
-                  Icons.image_outlined,
-                  color: Color(0xFF0F766E),
-                ),
+                child: _buildThumbnail(),
               ),
               const SizedBox(width: 14),
               Expanded(

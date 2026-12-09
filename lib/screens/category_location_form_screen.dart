@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/category_model.dart';
 import '../models/location_model.dart';
 import '../utils/snackbar_helper.dart';
+import '../widgets/app_scaffold_widget.dart';
 
 class CategoryLocationFormScreen extends StatefulWidget {
   final CategoryModel? category;
@@ -167,13 +168,9 @@ class _CategoryLocationFormScreenState
     final isEditing = widget.category != null || widget.location != null;
     final titleType = widget.isCategory ? 'Kategori Fasilitas' : 'Lokasi Gedung';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          isEditing ? 'Ubah $titleType' : 'Tambah $titleType',
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
+    return AppScaffold(
+      title: isEditing ? 'Ubah $titleType' : 'Tambah $titleType',
+      padding: EdgeInsets.zero,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Form(
@@ -186,7 +183,7 @@ class _CategoryLocationFormScreenState
                     ? 'Formulir Kategori Fasilitas'
                     : 'Formulir Lokasi Gedung',
                 style: const TextStyle(
-                  color: Color(0xFF0F766E),
+                  color: Color(0xFF001F41),
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
                 ),
@@ -282,7 +279,7 @@ class _CategoryLocationFormScreenState
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.toggle_on_outlined, color: Color(0xFF0F766E)),
+                    const Icon(Icons.toggle_on_outlined, color: Color(0xFF001F41)),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Column(
@@ -302,7 +299,7 @@ class _CategoryLocationFormScreenState
                     ),
                     Switch(
                       value: _isActive,
-                      activeThumbColor: const Color(0xFF0F766E),
+                      activeThumbColor: const Color(0xFF001F41),
                       onChanged: (val) => setState(() => _isActive = val),
                     ),
                   ],
@@ -322,7 +319,7 @@ class _CategoryLocationFormScreenState
                 label: Text(_isLoading ? 'MENYIMPAN...' : 'SIMPAN DATA'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
-                  backgroundColor: const Color(0xFF0F766E),
+                  backgroundColor: const Color(0xFF001F41),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),

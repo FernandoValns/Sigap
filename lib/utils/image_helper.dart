@@ -8,7 +8,9 @@ class ImageHelper {
   static Future<File?> pickImage(ImageSource source) async {
     final XFile? pickedFile = await _picker.pickImage(
       source: source,
-      imageQuality: 70,
+      maxWidth: 1024,
+      maxHeight: 1024,
+      imageQuality: 50,
     );
     if (pickedFile != null) {
       return File(pickedFile.path);

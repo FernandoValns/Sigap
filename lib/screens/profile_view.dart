@@ -1,93 +1,56 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
 
-import 'login_page.dart';
 import 'edit_profile_view.dart';
 import 'history_view.dart';
 import 'category_location_list_screen.dart';
+import '../providers/user_provider.dart';
 import '../services/auth_service.dart';
-import '../utils/snackbar_helper.dart';
 import '../widgets/app_scaffold_widget.dart';
 import '../widgets/profile_menu_tile_widget.dart';
+import '../widgets/gradient_container.dart';
 
-class ProfileView extends StatefulWidget {
+class ProfileView extends StatelessWidget {
   const ProfileView({super.key});
 
-  @override
-  State<ProfileView> createState() => _ProfileViewState();
-}
-
-class _ProfileViewState extends State<ProfileView> {
-  final AuthService _authService = AuthService();
-  String name = 'Memuat...';
-  String study = 'Memuat...';
-  String nim = 'Memuat...';
-  String role = 'student';
-  bool isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadUserProfile();
-  }
-
-  Future<void> _loadUserProfile() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      final userNim = user.email?.split('@').first ?? '';
-      if (userNim.isNotEmpty) {
-        final doc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(userNim)
-            .get();
-
-        if (doc.exists) {
-          final data = doc.data();
-          setState(() {
-            name = data?['name'] ?? 'Mahasiswa SIGAP';
-            study = data?['studyProgram'] ?? 'S-1 Ilmu Komputer';
-            nim = userNim;
-            role = data?['role'] ?? 'student';
-            isLoading = false;
-          });
-          return;
-        }
+  Widget _buildAvatar(String? photoUrl) {
+    if (photoUrl != null && photoUrl.isNotEmpty) {
+      if (photoUrl.startsWith('data:image')) {
+        final base64String = photoUrl.split(',').last;
+        return CircleAvatar(
+          radius: 32,
+          backgroundImage: MemoryImage(base64Decode(base64String)),
+        );
+      } else if (photoUrl.startsWith('http')) {
+        return CircleAvatar(
+          radius: 32,
+          backgroundImage: NetworkImage(photoUrl),
+        );
       }
     }
-
-    setState(() {
-      name = 'Pengguna SIGAP';
-      study = 'Sivitas Akademika';
-      nim = '241401000';
-      isLoading = false;
-    });
+    return const CircleAvatar(
+      radius: 32,
+      backgroundColor: Colors.white24,
+      child: Icon(Icons.person, size: 36, color: Colors.white),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final userProvider = context.watch<UserProvider>();
+    final authService = AuthService();
+
     return AppScaffold(
       title: 'Profil Saya',
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF0F766E)))
+      body: userProvider.isLoading
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF001F41)))
           : ListView(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: const Color(0xFF0F766E).withValues(alpha: 0.2),
-                    ),
-                  ),
+                GradientContainer(
                   child: Row(
                     children: [
-                      const CircleAvatar(
-                        radius: 32,
-                        backgroundColor: Color(0xFF0F766E),
-                        child: Icon(Icons.person, size: 36, color: Colors.white),
-                      ),
+                      _buildAvatar(userProvider.photoUrl),
                       const SizedBox(width: 16),
                       Expanded(
                         child: Column(
@@ -97,19 +60,19 @@ class _ProfileViewState extends State<ProfileView> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    name,
+                                    userProvider.name,
                                     style: const TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w800,
-                                      color: Color(0xFF102A43),
+                                      color: Colors.white,
                                     ),
                                   ),
                                 ),
-                                if (role == 'admin')
+                                if (userProvider.isAdmin)
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF0F766E),
+                                      color: Colors.white.withValues(alpha: 0.2),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: const Text(
@@ -121,17 +84,17 @@ class _ProfileViewState extends State<ProfileView> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              study,
+                              userProvider.prodi,
                               style: const TextStyle(
-                                color: Color(0xFF627D98),
+                                color: Colors.white70,
                                 fontSize: 13,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'NIM/NIP: $nim',
+                              'NIM/NIP: ${userProvider.nim}',
                               style: const TextStyle(
-                                color: Color(0xFF829AB1),
+                                color: Colors.white60,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -150,28 +113,19 @@ class _ProfileViewState extends State<ProfileView> {
                 const SizedBox(height: 10),
                 ProfileMenuTile(
                   icon: Icons.person_outline_rounded,
-                  title: 'Ubah data diri',
-                  subtitle: 'Perbarui nama dan program studi Anda',
-                  onTap: () async {
-                    final result = await Navigator.push(
+                  title: 'Detail & foto profil',
+                  subtitle: 'Lihat data diri & ubah foto profil Anda',
+                  onTap: () {
+                    Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (context) => EditProfileView(
-                          initialName: name,
-                          initialStudy: study,
-                          initialNim: nim,
+                          initialName: userProvider.name,
+                          initialStudy: userProvider.prodi,
+                          initialNim: userProvider.nim,
                         ),
                       ),
                     );
-                    if (result != null && result is Map) {
-                      if (!mounted) return;
-                      setState(() {
-                        name = result['name'] ?? name;
-                        study = result['study'] ?? study;
-                      });
-
-                      SnackbarHelper.show(context, 'Profil berhasil diperbarui');
-                    }
                   },
                 ),
                 ProfileMenuTile(
@@ -185,7 +139,7 @@ class _ProfileViewState extends State<ProfileView> {
                     );
                   },
                 ),
-                if (role == 'admin') ...[
+                if (userProvider.isAdmin) ...[
                   const SizedBox(height: 24),
                   const Text(
                     'Manajemen Kategori & Gedung',
@@ -218,15 +172,10 @@ class _ProfileViewState extends State<ProfileView> {
                   subtitle: 'Akhiri sesi dan kembali ke halaman login',
                   textColor: Colors.red,
                   onTap: () async {
-                    await _authService.signOut();
-                    if (!mounted) return;
-                    Navigator.pushAndRemoveUntil(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const LoginPage(),
-                      ),
-                      (route) => false,
-                    );
+                    await authService.signOut();
+                    if (context.mounted) {
+                      Navigator.of(context).popUntil((route) => route.isFirst);
+                    }
                   },
                 ),
               ],

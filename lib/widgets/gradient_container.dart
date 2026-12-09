@@ -20,7 +20,7 @@ class GradientContainer extends StatelessWidget {
       padding: padding ?? const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF0F766E), Color(0xFF155E75)],
+          colors: [Color(0xFF001F41), Color(0xFF003870)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
