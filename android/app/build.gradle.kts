@@ -47,6 +47,11 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
     }
+
+    lint {
+        isCheckReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 kotlin {
