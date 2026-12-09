@@ -21,8 +21,8 @@ class ProfileMenuTile extends StatelessWidget {
     final effectiveColor = textColor ?? const Color(0xFF102A43);
     final iconBgColor = textColor != null
         ? textColor!.withValues(alpha: 0.08)
-        : const Color(0xFF0F766E).withValues(alpha: 0.08);
-    final iconColor = textColor ?? const Color(0xFF0F766E);
+        : const Color(0xFF001F41).withValues(alpha: 0.08);
+    final iconColor = textColor ?? const Color(0xFF001F41);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

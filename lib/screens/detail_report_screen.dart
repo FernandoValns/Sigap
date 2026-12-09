@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 import 'dart:convert';
 
 import '../models/report.dart';
 import '../models/notification_model.dart';
+import '../providers/user_provider.dart';
 import '../utils/snackbar_helper.dart';
+import '../widgets/app_scaffold_widget.dart';
 import 'form_report_screen.dart';
 
 class DetailReportScreen extends StatefulWidget {
@@ -19,7 +21,6 @@ class DetailReportScreen extends StatefulWidget {
 
 class _DetailReportScreenState extends State<DetailReportScreen> {
   late Report _currentReport;
-  bool _isAdmin = false;
   bool _isUpdatingStatus = false;
   late String _selectedStatus;
 
@@ -34,25 +35,6 @@ class _DetailReportScreenState extends State<DetailReportScreen> {
     super.initState();
     _currentReport = widget.report;
     _selectedStatus = widget.report.status;
-    _checkAdminRole();
-  }
-
-  Future<void> _checkAdminRole() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      final nim = user.email?.split('@').first ?? '';
-      if (nim.isNotEmpty) {
-        final doc = await FirebaseFirestore.instance.collection('users').doc(nim).get();
-        if (doc.exists) {
-          final data = doc.data();
-          if (data != null && data['role'] == 'admin') {
-            setState(() {
-              _isAdmin = true;
-            });
-          }
-        }
-      }
-    }
   }
 
   Future<void> _updateReportStatus(String newStatus) async {
@@ -130,45 +112,46 @@ class _DetailReportScreenState extends State<DetailReportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final currentUser = FirebaseAuth.instance.currentUser;
-    final currentUserId = currentUser?.uid ?? '';
-    final currentNim = currentUser?.email?.split('@').first ?? '';
+    final userProvider = context.watch<UserProvider>();
+    final isAdmin = userProvider.isAdmin;
+    final currentUserId = userProvider.uid;
+    final currentNim = userProvider.nim;
     final isOwner = _currentReport.userId == currentUserId || _currentReport.userId == currentNim;
+    final canEditOrDelete = isOwner && _currentReport.status == 'Menunggu Verifikasi';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Detail Laporan', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [
-          if (isOwner) ...[
-            IconButton(
-              icon: const Icon(Icons.edit_outlined),
-              tooltip: 'Edit Laporan',
-              onPressed: () async {
-                final updatedReport = await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => FormReportScreen(report: _currentReport),
-                  ),
-                );
+    return AppScaffold(
+      title: 'Detail Laporan',
+      padding: EdgeInsets.zero,
+      actions: [
+        if (canEditOrDelete) ...[
+          IconButton(
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Edit Laporan',
+            onPressed: () async {
+              final updatedReport = await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => FormReportScreen(report: _currentReport),
+                ),
+              );
 
-                if (updatedReport != null && updatedReport is Report) {
-                  setState(() {
-                    _currentReport = updatedReport;
-                    _selectedStatus = updatedReport.status;
-                  });
-                }
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline, color: Colors.red),
-              tooltip: 'Hapus Laporan',
-              onPressed: () {
-                _showDeleteConfirmationDialog(context);
-              },
-            ),
-          ],
+              if (updatedReport != null && updatedReport is Report) {
+                setState(() {
+                  _currentReport = updatedReport;
+                  _selectedStatus = updatedReport.status;
+                });
+              }
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline, color: Colors.red),
+            tooltip: 'Hapus Laporan',
+            onPressed: () {
+              _showDeleteConfirmationDialog(context);
+            },
+          ),
         ],
-      ),
+      ],
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -200,24 +183,48 @@ class _DetailReportScreenState extends State<DetailReportScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  if (_isAdmin) ...[
+                  if (isOwner && !canEditOrDelete) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.amber.shade300),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.lock_outline, color: Colors.amber, size: 20),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Laporan yang telah diproses atau selesai tidak dapat diubah atau dihapus kembali.',
+                              style: TextStyle(fontSize: 12, color: Color(0xFF486581), fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  if (isAdmin) ...[
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0F766E).withValues(alpha: 0.08),
+                        color: const Color(0xFF001F41).withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFF0F766E).withValues(alpha: 0.3)),
+                        border: Border.all(color: const Color(0xFF001F41).withValues(alpha: 0.3)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.build_circle_outlined, color: Color(0xFF0F766E)),
+                              Icon(Icons.build_circle_outlined, color: Color(0xFF001F41)),
                               SizedBox(width: 8),
                               Text(
                                 'Tindak Lanjut Laporan',
-                                style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F766E)),
+                                style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF001F41)),
                               ),
                             ],
                           ),
@@ -247,7 +254,7 @@ class _DetailReportScreenState extends State<DetailReportScreen> {
                               ElevatedButton(
                                 onPressed: _isUpdatingStatus ? null : () => _updateReportStatus(_selectedStatus),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0F766E),
+                                  backgroundColor: const Color(0xFF001F41),
                                   foregroundColor: Colors.white,
                                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                                 ),
@@ -270,7 +277,7 @@ class _DetailReportScreenState extends State<DetailReportScreen> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      const Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF0F766E)),
+                      const Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF001F41)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -283,13 +290,16 @@ class _DetailReportScreenState extends State<DetailReportScreen> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Icon(Icons.category_outlined, size: 18, color: Color(0xFF0F766E)),
+                      const Icon(Icons.category_outlined, size: 18, color: Color(0xFF001F41)),
                       const SizedBox(width: 6),
-                      Text(
-                        'Kategori: ${_currentReport.category}',
-                        style: const TextStyle(fontSize: 14, color: Color(0xFF486581)),
+                      Expanded(
+                        child: Text(
+                          'Kategori: ${_currentReport.category}',
+                          style: const TextStyle(fontSize: 14, color: Color(0xFF486581)),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       const Icon(Icons.warning_amber_rounded, size: 18, color: Colors.orange),
                       const SizedBox(width: 4),
                       Text(

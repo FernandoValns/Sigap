@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/category_model.dart';
 import '../models/location_model.dart';
 import '../utils/snackbar_helper.dart';
+import '../widgets/app_scaffold_widget.dart';
 import 'category_location_form_screen.dart';
 
 class CategoryLocationListScreen extends StatefulWidget {
@@ -22,10 +23,18 @@ class _CategoryLocationListScreenState
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     super.dispose();
   }
@@ -65,7 +74,7 @@ class _CategoryLocationListScreenState
       builder: (context) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.category_rounded, color: Color(0xFF0F766E)),
+            const Icon(Icons.category_rounded, color: Color(0xFF001F41)),
             const SizedBox(width: 10),
             Expanded(child: Text(cat.name, style: const TextStyle(fontWeight: FontWeight.bold))),
           ],
@@ -76,7 +85,7 @@ class _CategoryLocationListScreenState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Kode & ID: ${cat.code} (${cat.id})',
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F766E))),
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF001F41))),
               const SizedBox(height: 10),
               Text('Jenis Fasilitas: ${cat.type}', style: const TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 10),
@@ -113,7 +122,7 @@ class _CategoryLocationListScreenState
             },
             icon: const Icon(Icons.edit, size: 16),
             label: const Text('Edit'),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0F766E)),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF001F41)),
           ),
         ],
       ),
@@ -126,7 +135,7 @@ class _CategoryLocationListScreenState
       builder: (context) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.apartment_rounded, color: Color(0xFF0F766E)),
+            const Icon(Icons.apartment_rounded, color: Color(0xFF001F41)),
             const SizedBox(width: 10),
             Expanded(child: Text(loc.name, style: const TextStyle(fontWeight: FontWeight.bold))),
           ],
@@ -137,7 +146,7 @@ class _CategoryLocationListScreenState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Kode & ID: ${loc.code} (${loc.id})',
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F766E))),
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF001F41))),
               const SizedBox(height: 10),
               Text('Zona / Lantai: ${loc.zoneOrFloor}', style: const TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 10),
@@ -172,7 +181,7 @@ class _CategoryLocationListScreenState
             },
             icon: const Icon(Icons.edit, size: 16),
             label: const Text('Edit'),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0F766E)),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF001F41)),
           ),
         ],
       ),
@@ -235,22 +244,18 @@ class _CategoryLocationListScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Manajemen Kategori & Gedung',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: const Color(0xFF0F766E),
-          unselectedLabelColor: const Color(0xFF627D98),
-          indicatorColor: const Color(0xFF0F766E),
-          tabs: const [
-            Tab(text: 'Kategori Fasilitas', icon: Icon(Icons.category_outlined)),
-            Tab(text: 'Lokasi Gedung', icon: Icon(Icons.apartment_outlined)),
-          ],
-        ),
+    return AppScaffold(
+      title: 'Manajemen Kategori & Gedung',
+      padding: EdgeInsets.zero,
+      bottom: TabBar(
+        controller: _tabController,
+        labelColor: const Color(0xFF001F41),
+        unselectedLabelColor: const Color(0xFF627D98),
+        indicatorColor: const Color(0xFF001F41),
+        tabs: const [
+          Tab(text: 'Kategori Fasilitas', icon: Icon(Icons.category_outlined)),
+          Tab(text: 'Lokasi Gedung', icon: Icon(Icons.apartment_outlined)),
+        ],
       ),
       body: TabBarView(
         controller: _tabController,
@@ -259,7 +264,7 @@ class _CategoryLocationListScreenState
             stream: FirebaseFirestore.instance.collection('categories').snapshots(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator(color: Color(0xFF0F766E)));
+                return const Center(child: CircularProgressIndicator(color: Color(0xFF001F41)));
               }
               if (snapshot.hasError) {
                 return Center(child: Text('Terjadi kesalahan: ${snapshot.error}'));
@@ -300,10 +305,10 @@ class _CategoryLocationListScreenState
                               width: 50,
                               height: 50,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFD7F1ED),
+                                color: const Color(0xFFE2EBF2),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Icon(Icons.category_rounded, color: Color(0xFF0F766E)),
+                              child: const Icon(Icons.category_rounded, color: Color(0xFF001F41)),
                             ),
                             title: Text(
                               cat.name,
@@ -322,7 +327,7 @@ class _CategoryLocationListScreenState
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.edit_outlined, color: Color(0xFF0F766E), size: 20),
+                                  icon: const Icon(Icons.edit_outlined, color: Color(0xFF001F41), size: 20),
                                   onPressed: () => _navigateToEditCategory(cat),
                                   tooltip: 'Edit Kategori',
                                 ),
@@ -345,7 +350,7 @@ class _CategoryLocationListScreenState
             stream: FirebaseFirestore.instance.collection('locations').snapshots(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator(color: Color(0xFF0F766E)));
+                return const Center(child: CircularProgressIndicator(color: Color(0xFF001F41)));
               }
               if (snapshot.hasError) {
                 return Center(child: Text('Terjadi kesalahan: ${snapshot.error}'));
@@ -386,10 +391,10 @@ class _CategoryLocationListScreenState
                               width: 50,
                               height: 50,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFD7F1ED),
+                                color: const Color(0xFFE2EBF2),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Icon(Icons.apartment_rounded, color: Color(0xFF0F766E)),
+                              child: const Icon(Icons.apartment_rounded, color: Color(0xFF001F41)),
                             ),
                             title: Text(
                               loc.name,
@@ -408,7 +413,7 @@ class _CategoryLocationListScreenState
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.edit_outlined, color: Color(0xFF0F766E), size: 20),
+                                  icon: const Icon(Icons.edit_outlined, color: Color(0xFF001F41), size: 20),
                                   onPressed: () => _navigateToEditLocation(loc),
                                   tooltip: 'Edit Lokasi',
                                 ),
@@ -434,7 +439,7 @@ class _CategoryLocationListScreenState
           final isCategoryTab = _tabController.index == 0;
           _navigateToAdd(isCategoryTab);
         },
-        backgroundColor: const Color(0xFF0F766E),
+        backgroundColor: const Color(0xFF001F41),
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: Text(_tabController.index == 0 ? 'Tambah Kategori' : 'Tambah Lokasi'),

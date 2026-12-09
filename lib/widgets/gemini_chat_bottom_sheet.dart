@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/user_provider.dart';
 import '../services/gemini_service.dart';
 import '../models/report.dart';
 import '../screens/form_report_screen.dart';
@@ -39,32 +40,25 @@ class _GeminiChatBottomSheetState extends State<GeminiChatBottomSheet> {
   }
 
   Future<void> _checkRoleAndLoadReports() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      final nim = user.email?.split('@').first ?? '';
-      if (nim.isNotEmpty) {
-        final doc = await FirebaseFirestore.instance.collection('users').doc(nim).get();
-        if (doc.exists && doc.data()?['role'] == 'admin') {
-          setState(() {
-            _isAdmin = true;
-          });
-        }
-      }
-    }
+    _isAdmin = context.read<UserProvider>().isAdmin;
 
     if (_isAdmin) {
       final snap = await FirebaseFirestore.instance.collection('reports').get();
-      setState(() {
-        _reportsList = snap.docs.map((d) => Report.fromMap(d.data())).toList();
-      });
+      if (!mounted) return;
+      _reportsList = snap.docs.map((d) => Report.fromMap(d.data())).toList();
     }
 
+    final initialGreeting = _isAdmin
+        ? 'Halo Petugas Sarpras! Saya Analis AI SIGAP. Tanyakan sesuatu tentang data laporan kerusakan kampus di Firestore.'
+        : 'Halo! Saya Asisten AI SIGAP. Ada fasilitas kampus yang rusak? Ceritakan ke saya, dan saya akan bantu susunkan laporan yang rapi.';
+
+    _chatHistory.add(Content.model([TextPart(initialGreeting)]));
+
+    if (!mounted) return;
     setState(() {
       _messages.add({
         'sender': 'ai',
-        'text': _isAdmin
-            ? 'Halo Petugas Sarpras! Saya Analis AI SIGAP. Tanyakan sesuatu tentang data laporan kerusakan kampus di Firestore.'
-            : 'Halo! Saya Asisten AI SIGAP. Ada fasilitas kampus yang rusak? Ceritakan ke saya, dan saya akan bantu susunkan laporan yang rapi.',
+        'text': initialGreeting,
       });
     });
   }
@@ -138,7 +132,7 @@ class _GeminiChatBottomSheetState extends State<GeminiChatBottomSheet> {
                   ),
                   Row(
                     children: [
-                      const Icon(Icons.auto_awesome_rounded, color: Color(0xFF0F766E)),
+                      const Icon(Icons.auto_awesome_rounded, color: Color(0xFF001F41)),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -148,7 +142,7 @@ class _GeminiChatBottomSheetState extends State<GeminiChatBottomSheet> {
                       ),
                       if (!_isAdmin)
                         IconButton(
-                          icon: const Icon(Icons.add_a_photo_outlined, color: Color(0xFF0F766E)),
+                          icon: const Icon(Icons.add_a_photo_outlined, color: Color(0xFF001F41)),
                           tooltip: 'Ke Form Laporan',
                           onPressed: () {
                             Navigator.pop(context);
@@ -186,7 +180,7 @@ class _GeminiChatBottomSheetState extends State<GeminiChatBottomSheet> {
                         maxWidth: MediaQuery.of(context).size.width * 0.78,
                       ),
                       decoration: BoxDecoration(
-                        color: isUser ? const Color(0xFF0F766E) : Colors.white,
+                        color: isUser ? const Color(0xFF001F41) : Colors.white,
                         borderRadius: BorderRadius.only(
                           topLeft: const Radius.circular(16),
                           topRight: const Radius.circular(16),
@@ -226,7 +220,7 @@ class _GeminiChatBottomSheetState extends State<GeminiChatBottomSheet> {
                     SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(color: Color(0xFF0F766E), strokeWidth: 2),
+                      child: CircularProgressIndicator(color: Color(0xFF001F41), strokeWidth: 2),
                     ),
                     SizedBox(width: 10),
                     Text('Gemini AI sedang berpikir...', style: TextStyle(color: Color(0xFF627D98), fontSize: 12)),
@@ -266,7 +260,7 @@ class _GeminiChatBottomSheetState extends State<GeminiChatBottomSheet> {
                     onPressed: _isLoading ? null : _sendMessage,
                     icon: const Icon(Icons.send_rounded),
                     style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFF0F766E),
+                      backgroundColor: const Color(0xFF001F41),
                       foregroundColor: Colors.white,
                     ),
                   ),
