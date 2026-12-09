@@ -49,7 +49,7 @@ android {
     }
 
     lint {
-        isCheckReleaseBuilds = false
+        checkReleaseBuilds = false
         abortOnError = false
     }
 }
